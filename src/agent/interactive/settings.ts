@@ -3,8 +3,20 @@ import {
     getShellConfig,
     type AgentSessionRuntimeDiagnostic,
     type CacheWarmingMode,
+    type SettingsManager,
     type TuiMode,
 } from '@earendil-works/pi-coding-agent';
+
+type NoticeKey = Parameters<SettingsManager['setNotice']>[0];
+type Notices = Partial<Record<NoticeKey, boolean>>;
+
+/** The transcript notices Pi hides by default and the Bkper agent shows. */
+const NOTICES: readonly NoticeKey[] = [
+    'cacheMisses',
+    'cacheWarming',
+    'compactionCosts',
+    'reasoningDrops',
+];
 
 type SettingsError = {
     scope: 'global' | 'project';
@@ -215,17 +227,17 @@ type WarningSettings = {
 
 type BkperAgentSettingsDefaultsManager = {
     getGlobalSettings(): {
-        showCacheMissNotices?: boolean;
+        notices?: Notices;
         tuiMode?: TuiMode;
         cacheWarming?: CacheWarmingMode;
         warnings?: WarningSettings;
     };
     getProjectSettings(): {
-        showCacheMissNotices?: boolean;
+        notices?: Notices;
         tuiMode?: TuiMode;
         warnings?: WarningSettings;
     };
-    setShowCacheMissNotices(show: boolean): void;
+    setNotice(key: NoticeKey, shown: boolean): void;
     setTuiMode(mode: TuiMode): void;
     setCacheWarmingMode(mode: CacheWarmingMode): void;
     setWarnings(warnings: WarningSettings): void;
@@ -236,16 +248,15 @@ export function applyBkperAgentSettingsDefaults(
 ): void {
     const globalSettings = settingsManager.getGlobalSettings();
     const projectSettings = settingsManager.getProjectSettings();
-    const hasExplicitCacheMissNotices = [
-        globalSettings.showCacheMissNotices,
-        projectSettings.showCacheMissNotices,
-    ].some(value => value !== undefined);
     const hasExplicitTuiMode = [globalSettings.tuiMode, projectSettings.tuiMode].some(
         value => value !== undefined
     );
 
-    if (!hasExplicitCacheMissNotices) {
-        settingsManager.setShowCacheMissNotices(true);
+    for (const key of NOTICES) {
+        const explicit = [globalSettings.notices?.[key], projectSettings.notices?.[key]];
+        if (explicit.every(value => value === undefined)) {
+            settingsManager.setNotice(key, true);
+        }
     }
 
     if (!hasExplicitTuiMode) {

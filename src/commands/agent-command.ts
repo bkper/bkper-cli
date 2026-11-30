@@ -106,6 +106,8 @@ const EMBEDDED_ARG_KEYS = new Set<keyof Args>([
     'fileArgs',
     'unknownFlags',
     'diagnostics',
+    // Always set: repeats the restriction flags above as typed, for pi's terminal resume.
+    'resumeFlags',
 ]);
 
 /** Pi treats a `--session` value with a path separator or `.jsonl` suffix as a file path. */

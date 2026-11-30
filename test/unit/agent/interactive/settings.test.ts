@@ -247,7 +247,7 @@ describe('interactive agent settings', function () {
     });
 
     it('persists Bkper agent defaults when no user settings are present', function () {
-        const setShowCacheMissNotices = sinon.stub();
+        const setNotice = sinon.stub();
         const setTuiMode = sinon.stub();
         const setCacheWarmingMode = sinon.stub();
         const setWarnings = sinon.stub();
@@ -255,46 +255,56 @@ describe('interactive agent settings', function () {
         applyBkperAgentSettingsDefaults({
             getGlobalSettings: () => ({}),
             getProjectSettings: () => ({}),
-            setShowCacheMissNotices,
+            setNotice,
             setTuiMode,
             setCacheWarmingMode,
             setWarnings,
         });
 
-        expect(setShowCacheMissNotices.calledOnceWithExactly(true)).to.be.true;
+        expect(setNotice.args).to.deep.equal([
+            ['cacheMisses', true],
+            ['cacheWarming', true],
+            ['compactionCosts', true],
+            ['reasoningDrops', true],
+        ]);
         expect(setTuiMode.calledOnceWithExactly('fullscreen')).to.be.true;
         expect(setCacheWarmingMode.calledOnceWithExactly('idle')).to.be.true;
         expect(setWarnings.calledOnceWithExactly({anthropicExtraUsage: false})).to.be.true;
     });
 
     it('preserves explicit global Bkper agent settings', function () {
-        const setShowCacheMissNotices = sinon.stub();
+        const setNotice = sinon.stub();
         const setTuiMode = sinon.stub();
         const setCacheWarmingMode = sinon.stub();
         const setWarnings = sinon.stub();
 
         applyBkperAgentSettingsDefaults({
             getGlobalSettings: () => ({
-                showCacheMissNotices: false,
+                notices: {
+                    cacheMisses: false,
+                    cacheWarming: false,
+                    compactionCosts: false,
+                    reasoningDrops: false,
+                },
                 tuiMode: 'regular',
                 cacheWarming: 'off',
                 warnings: {anthropicExtraUsage: true},
             }),
             getProjectSettings: () => ({}),
-            setShowCacheMissNotices,
+            setNotice,
             setTuiMode,
             setCacheWarmingMode,
             setWarnings,
         });
 
-        expect(setShowCacheMissNotices.called).to.be.false;
+        expect(setNotice.called).to.be.false;
         expect(setTuiMode.called).to.be.false;
         expect(setCacheWarmingMode.called).to.be.false;
         expect(setWarnings.called).to.be.false;
     });
 
     it('preserves explicit project Bkper agent settings', function () {
-        const setShowCacheMissNotices = sinon.stub();
+        const setNotice = sinon.stub();
         const setTuiMode = sinon.stub();
         const setCacheWarmingMode = sinon.stub();
         const setWarnings = sinon.stub();
@@ -302,19 +312,42 @@ describe('interactive agent settings', function () {
         applyBkperAgentSettingsDefaults({
             getGlobalSettings: () => ({}),
             getProjectSettings: () => ({
-                showCacheMissNotices: false,
+                notices: {
+                    cacheMisses: false,
+                    cacheWarming: false,
+                    compactionCosts: false,
+                    reasoningDrops: false,
+                },
                 tuiMode: 'regular',
                 warnings: {anthropicExtraUsage: true},
             }),
-            setShowCacheMissNotices,
+            setNotice,
             setTuiMode,
             setCacheWarmingMode,
             setWarnings,
         });
 
-        expect(setShowCacheMissNotices.called).to.be.false;
+        expect(setNotice.called).to.be.false;
         expect(setTuiMode.called).to.be.false;
         expect(setWarnings.called).to.be.false;
+    });
+
+    it('shows only the notices the user has not set', function () {
+        const setNotice = sinon.stub();
+
+        applyBkperAgentSettingsDefaults({
+            getGlobalSettings: () => ({notices: {cacheMisses: false}}),
+            getProjectSettings: () => ({notices: {reasoningDrops: false}}),
+            setNotice,
+            setTuiMode: sinon.stub(),
+            setCacheWarmingMode: sinon.stub(),
+            setWarnings: sinon.stub(),
+        });
+
+        expect(setNotice.args).to.deep.equal([
+            ['cacheWarming', true],
+            ['compactionCosts', true],
+        ]);
     });
 
     it('creates the startup session manager with sessionDir from settings', function () {
