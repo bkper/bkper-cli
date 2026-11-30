@@ -587,9 +587,13 @@ python export_bank.py | bkper transaction create -b abc123
 
 The input follows the exact `bkper.Transaction` or `bkper.Account` type from the [Bkper API Types](https://raw.githubusercontent.com/bkper/bkper-api-types/refs/heads/master/index.d.ts). Custom properties go inside the `properties` object.
 
+Amounts are stored exactly as given. A Book's decimal places only control how amounts are displayed, so round amounts before sending them if they should match what the screen shows.
+
+Batches of posted transactions are processed in the background, so balances fill in over time. After a large batch, confirm with `transaction count` that every transaction is there before reading balances.
+
 ### AI-derived transaction safety
 
-Always set `"draft": true` for AI-derived transactions, even when complete. It bypasses Book auto-posting, so the transaction stays out of balances until explicitly posted. Do not rely on missing fields; parsing or Account discovery may complete them.
+Always set `"draft": true` for AI-derived transactions, even when complete. It bypasses Book auto-posting, so the transaction stays out of balances until explicitly posted. Do not rely on missing fields; parsing or Account discovery may complete them. A draft saved without both Accounts has its description read for Account names: two names found become its Accounts and are taken out of the description, and one name found is kept in the hidden `parsed_account_name_` property.
 
 Groups are created explicitly with `bkper group create --name` and optional `--parent` so hierarchy stays deterministic during setup.
 
