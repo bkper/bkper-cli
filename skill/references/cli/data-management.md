@@ -14,7 +14,7 @@ Use canonical Bkper links:
 -   Book accounts: `https://bkper.app/books/{bookId}/accounts`
 -   Transaction: `https://bkper.app/books/{bookId}/transactions/{transactionId}`
 -   Query view: `https://bkper.app/books/{bookId}/transactions?query={encodedQuery}`
--   Chart/report view: `https://bkper.app/books/{bookId}/transactions?query={encodedQuery}&charts=true`
+-   Chart/report view: `https://bkper.app/books/{bookId}/transactions?query={encodedQuery}&charts=true`. Charts show only when the query filters by `account:` or `group:`, and not on phones; hashtags and dates in the query narrow them
 -   Banks: `https://bkper.app/automations/{bookId}/banks`
 -   Apps: `https://bkper.app/automations/{bookId}/apps`
 -   User Connections: `https://bkper.app/automations/{bookId}/connections`
@@ -593,7 +593,7 @@ Batches of posted transactions are processed in the background, so balances fill
 
 ### AI-derived transaction safety
 
-Always set `"draft": true` for AI-derived transactions, even when complete. It bypasses Book auto-posting, so the transaction stays out of balances until explicitly posted. Do not rely on missing fields; parsing or Account discovery may complete them. A draft saved without both Accounts has its description read for Account names: two names found become its Accounts and are taken out of the description, and one name found is kept in the hidden `parsed_account_name_` property.
+Always set `"draft": true` for AI-derived transactions, even when complete. It bypasses Book auto-posting, so the transaction stays out of balances until explicitly posted. Do not rely on missing fields; parsing or Account discovery may complete them. A transaction is read like a typed line when created: if it has no Accounts, Account names in its description can become its Accounts, and a single name found is kept in the hidden `parsed_account_name_` property. When anything is filled in this way, the description is replaced by what remains, so a number in it, such as an Account code, can be taken out. To keep the description as sent, give both Accounts, the date and the amount.
 
 Groups are created explicitly with `bkper group create --name` and optional `--parent` so hierarchy stays deterministic during setup.
 
