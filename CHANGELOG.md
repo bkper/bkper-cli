@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [5.8.7] - 2026-11-30
+
+-   **Agent Experience**
+    -   Updated Pi to 1.7.0
 -   **Data Management**
     -   `transaction create` and `transaction update` from stdin now apply Accounts given by name, as in `{"name": "Checking"}`. Before, created transactions lost those Accounts and updates silently changed nothing. Each distinct name is looked up once, and if any Account is missing, nothing is created or updated and every missing name is listed
     -   `transaction update` from stdin changes only the fields each item includes. Before, the fields an item left out were cleared, such as its amount and date. If any transaction is missing, nothing is updated and every missing one is listed
