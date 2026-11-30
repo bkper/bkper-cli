@@ -637,6 +637,10 @@ bkper transaction list -b $BOOK -q 'after:2025-01-01' | \
   jq '[.items[] | .description = "Updated: " + .description]' | \
   bkper transaction update -b $BOOK
 
+# Batch update: send only what changes; other fields keep their stored values
+echo '[{"id":"tx_456","description":"Printer paper (corrected)"}]' | \
+  bkper transaction update -b $BOOK
+
 # Batch update: add a property to all matching transactions
 bkper transaction list -b $BOOK -q 'account:Expenses' | \
   bkper transaction update -b $BOOK -p "reviewed=true"
@@ -649,7 +653,7 @@ bkper transaction list -b $BOOK -q 'is:checked after:2025-01-01' | \
 <details>
 <summary>Writable fields reference</summary>
 
-Only the fields below are meaningful when creating or updating resources via stdin. For batch updates, items must include an `id` field. Other read-only fields (`createdAt`, `updatedAt`, etc.) are ignored.
+Only the fields below are meaningful when creating or updating resources via stdin. For batch updates, items must include an `id` field, and only the fields an item includes change: each one replaces the stored field entirely, so `properties` replaces all properties. Other read-only fields (`createdAt`, `updatedAt`, etc.) are ignored.
 
 **Transaction** (`bkper.Transaction`)
 

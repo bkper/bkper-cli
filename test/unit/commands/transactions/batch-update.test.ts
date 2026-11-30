@@ -10,11 +10,13 @@ const { batchUpdateTransactions } = await import(
 describe('CLI - transaction batch-update Command', function () {
     let mockBook: any;
     let batchCalls: { transactions: any[]; updateChecked?: boolean }[];
+    let storedTransactions: Record<string, bkper.Transaction>;
     let consoleOutput: string[];
 
     beforeEach(function () {
         setupTestEnvironment();
         batchCalls = [];
+        storedTransactions = {};
         consoleOutput = [];
 
         const originalLog = console.log;
@@ -30,6 +32,12 @@ describe('CLI - transaction batch-update Command', function () {
                 }
                 return { getId: () => `${nameOrId}-id`, getName: () => nameOrId };
             },
+            getTransactionsByIds: async (ids: string[]) =>
+                ids
+                    .filter(id => id !== 'tx-missing')
+                    .map(id => ({
+                        json: () => storedTransactions[id] ?? { id, date: '2024-01-01', amount: '1' },
+                    })),
             batchUpdateTransactions: async (transactions: any[], updateChecked?: boolean) => {
                 batchCalls.push({ transactions, updateChecked });
                 return transactions.map((_: any, idx: number) => ({
@@ -150,6 +158,42 @@ describe('CLI - transaction batch-update Command', function () {
         expect(batchCalls).to.have.length(1);
         const tx = batchCalls[0].transactions[0];
         expect(tx.getDescription()).to.equal('Updated Coffee');
+    });
+
+    // The batch API replaces each transaction whole, so fields left out would be cleared.
+    it('should keep the stored fields an item leaves out', async function () {
+        storedTransactions['tx-1'] = {
+            id: 'tx-1',
+            date: '2024-03-10',
+            amount: '250.50',
+            description: 'Old',
+            creditAccount: { id: 'cash-id' },
+            debitAccount: { id: 'rent-id' },
+            properties: { category: 'office' },
+        };
+
+        await batchUpdateTransactions('book-123', [{ id: 'tx-1', description: 'New' }]);
+
+        const json = batchCalls[0].transactions[0].json();
+        expect(json).to.include({ date: '2024-03-10', amount: '250.50', description: 'New' });
+        expect(json.creditAccount?.id).to.equal('cash-id');
+        expect(json.debitAccount?.id).to.equal('rent-id');
+        expect(json.properties).to.deep.equal({ category: 'office' });
+    });
+
+    it('should update nothing when a transaction does not exist', async function () {
+        let error: Error | undefined;
+        try {
+            await batchUpdateTransactions('book-123', [
+                { id: 'tx-1', description: 'New' },
+                { id: 'tx-missing', description: 'New' },
+            ]);
+        } catch (err) {
+            error = err as Error;
+        }
+
+        expect(error?.message).to.include('item[1]: Transaction not found: tx-missing');
+        expect(batchCalls).to.have.length(0);
     });
 
     // The batch API reads Account ids only and silently ignores name-only references.
