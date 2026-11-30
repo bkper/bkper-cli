@@ -14,6 +14,8 @@ export interface UpdateTransactionOptions {
     to?: string;
     url?: string[];
     property?: string[];
+    /** Also update the transaction if it is checked. */
+    updateChecked?: boolean;
 }
 
 /**
@@ -81,6 +83,13 @@ export async function updateTransaction(
     }
 
     throwIfErrors(errors);
+
+    if (options.updateChecked) {
+        // Only the batch endpoint can update a checked transaction. It answers
+        // nothing for a transaction it left unchanged.
+        const [updated] = await book.batchUpdateTransactions([transaction], true);
+        return updated ?? transaction;
+    }
 
     return transaction.update();
 }

@@ -191,6 +191,7 @@ export function registerTransactionCommands(program: Command): void {
                         to: options.to,
                         url: options.url,
                         property: options.property,
+                        updateChecked: options.updateChecked,
                     });
                     renderItem(await transactionToJson(transaction));
                 }

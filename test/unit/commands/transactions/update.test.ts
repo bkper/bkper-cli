@@ -172,6 +172,30 @@ describe('CLI - transaction update Command', function () {
         expect(mockTransaction._amount).to.be.undefined;
     });
 
+    // Only the batch endpoint can update a checked transaction.
+    it('should update a checked transaction through the batch endpoint', async function () {
+        let batchCall: { transactions: unknown[]; updateChecked?: boolean } | undefined;
+        const updated = { id: 'tx-123' };
+        mockBook.batchUpdateTransactions = async (
+            transactions: unknown[],
+            updateChecked?: boolean
+        ) => {
+            batchCall = { transactions, updateChecked };
+            return [updated];
+        };
+
+        const result = await updateTransaction('book-123', 'tx-123', {
+            description: 'Corrected',
+            updateChecked: true,
+        });
+
+        expect(updateCalled).to.be.false;
+        expect(batchCall?.transactions).to.deep.equal([mockTransaction]);
+        expect(batchCall?.updateChecked).to.equal(true);
+        expect(mockTransaction._description).to.equal('Corrected');
+        expect(result).to.equal(updated);
+    });
+
     it('should throw when credit account (from) not found', async function () {
         mockBook.getAccount = async () => null;
 
