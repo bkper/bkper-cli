@@ -209,30 +209,15 @@ async function downloadTemplate(targetDir: string): Promise<void> {
 // Project Configuration
 // =============================================================================
 
-/**
- * Recursively replaces 'my-app' with the new app name in all string values.
- */
-export function replaceMyAppInObject(obj: unknown, appName: string): unknown {
-    if (typeof obj === 'string') {
-        return obj.replace(/my-app/g, appName);
-    }
-    if (Array.isArray(obj)) {
-        return obj.map(item => replaceMyAppInObject(item, appName));
-    }
-    if (obj && typeof obj === 'object') {
-        const result: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(obj)) {
-            result[key] = replaceMyAppInObject(value, appName);
-        }
-        return result;
-    }
-    return obj;
+function detectIndent(content: string): number {
+    return content.match(/^( +)\S/m)?.[1]?.length ?? 2;
 }
 
 /**
- * Updates the bkper.yaml file with the new app name.
+ * Updates the bkper.yaml file with the new app name, editing it in place so comments, blank lines, quoting and
+ * indentation stay as the template has them.
  */
-function updateBkperYaml(projectDir: string, appName: string): void {
+export function updateBkperYaml(projectDir: string, appName: string): void {
     const yamlPath = path.join(projectDir, 'bkper.yaml');
 
     if (!fs.existsSync(yamlPath)) {
@@ -240,23 +225,29 @@ function updateBkperYaml(projectDir: string, appName: string): void {
     }
 
     const content = fs.readFileSync(yamlPath, 'utf8');
-    const config = YAML.parse(content);
+    const doc = YAML.parseDocument(content);
 
-    // Update the id field
-    config.id = appName;
+    YAML.visit(doc, {
+        Scalar(_key, node) {
+            if (typeof node.value === 'string' && node.value.includes('my-app')) {
+                node.value = node.value.replace(/my-app/g, appName);
+            }
+        },
+    });
 
-    // Update the name field if it exists (make it more readable)
-    if (config.name) {
-        config.name = appName
-            .split('-')
-            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-            .join(' ');
+    doc.set('id', appName);
+
+    if (doc.has('name')) {
+        doc.set(
+            'name',
+            appName
+                .split('-')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ')
+        );
     }
 
-    // Replace all remaining 'my-app' placeholders in URLs and other values
-    const updatedConfig = replaceMyAppInObject(config, appName) as typeof config;
-
-    fs.writeFileSync(yamlPath, YAML.stringify(updatedConfig), 'utf8');
+    fs.writeFileSync(yamlPath, doc.toString({ indent: detectIndent(content) }), 'utf8');
 }
 
 /**
@@ -301,13 +292,14 @@ function updatePackageJson(projectDir: string, appName: string): void {
         throw new Error('package.json not found in template');
     }
 
-    const pkg: unknown = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+    const content = fs.readFileSync(packagePath, 'utf8');
+    const pkg: unknown = JSON.parse(content);
     if (!isJsonObject(pkg)) {
         throw new Error('package.json must contain a JSON object');
     }
 
     pkg.name = appName;
-    fs.writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(packagePath, JSON.stringify(pkg, null, detectIndent(content)) + '\n', 'utf8');
 }
 
 function updatePackageLockJson(projectDir: string, appName: string): void {
@@ -316,7 +308,8 @@ function updatePackageLockJson(projectDir: string, appName: string): void {
         return;
     }
 
-    const packageLock: unknown = JSON.parse(fs.readFileSync(packageLockPath, 'utf8'));
+    const content = fs.readFileSync(packageLockPath, 'utf8');
+    const packageLock: unknown = JSON.parse(content);
     if (!isJsonObject(packageLock)) {
         throw new Error('package-lock.json must contain a JSON object');
     }
@@ -328,7 +321,7 @@ function updatePackageLockJson(projectDir: string, appName: string): void {
 
     packageLock.name = appName;
     packages[''].name = appName;
-    fs.writeFileSync(packageLockPath, JSON.stringify(packageLock, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(packageLockPath, JSON.stringify(packageLock, null, detectIndent(content)) + '\n', 'utf8');
 }
 
 export function updatePackageMetadata(projectDir: string, appName: string): void {
