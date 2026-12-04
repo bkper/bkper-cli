@@ -10,7 +10,7 @@ npm run dev
 
 The project template runs both processes via `concurrently`:
 
-1. **`vite dev`** — Client dev server with HMR. Changes to Lit components reflect instantly in the browser. Configured in `client/vite.config.ts`.
+1. **`vite dev`** — Client dev server with HMR and Effect UI DevTools. Client changes reflect instantly in the browser. Configured in `client/vite.config.ts`.
 2. **`bkper app dev`** — The worker runtime:
     - **Miniflare** — Simulates the single Cloudflare Worker locally.
     - **Cloudflare tunnel** — Exposes `/events` via a public URL so Bkper can route webhook events to your machine.
@@ -40,7 +40,7 @@ bkper app dev --sp 8787
 
 ## Client configuration
 
-The client dev server is configured in `client/vite.config.ts`. This standard Vite configuration registers local auth middleware and proxies `/api` and `/openapi.json` requests to the Worker.
+The client dev server is configured in `client/vite.config.ts`. This standard Vite configuration registers local auth middleware, adds Effect UI DevTools in the dev server only, and proxies `/api` and `/openapi.json` requests to the Worker. Production builds never include DevTools.
 
 ### Local development authentication
 
@@ -54,7 +54,7 @@ Before starting development, run:
 bkper auth login   # one-time setup
 ```
 
-Then `npm run dev` handles local authentication. Direct `bkper-js` calls use `auth.getAccessToken()`, while the typed app API client uses `auth.authenticatedFetch()` to attach and refresh bearer authentication.
+Then `npm run dev` handles local authentication. The client's `Auth` service gets tokens from `@bkper/web-auth`; both `bkper-js` and the typed app API client use them.
 
 Local outbound uses your CLI credentials when the app server or event handler calls Bkper.
 
@@ -81,31 +81,146 @@ Copy from the provided template:
 cp .dev.vars.example .dev.vars
 ```
 
-These variables are available as `c.env.SECRET_NAME` in your Hono handlers during development.
+During development, these variables are available on the `WorkerEnv` service, as in production. See [Accessing in code](https://bkper.com/docs/platform/apps/deploying.md#accessing-in-code).
 
 ## KV storage
 
 KV data persists locally in the `.mf/kv/` directory during development. This means your data survives restarts — useful for testing caching and state patterns.
 
 ```ts
+const env = yield* WorkerEnv;
+
 // Read
-const value = await c.env.KV.get('my-key');
+const value = yield* Effect.promise(() => env.KV.get('my-key'));
 
 // Write with TTL
-await c.env.KV.put('my-key', 'value', { expirationTtl: 3600 });
+yield* Effect.promise(() => env.KV.put('my-key', 'value', { expirationTtl: 3600 }));
 ```
 
 See the [Cloudflare KV documentation](https://developers.cloudflare.com/kv/) for more usage patterns.
 
+## SQL database
+
+Apps that declare `D1` in `deployment.services` get a SQL database bound as `DB`, on the `WorkerEnv` service like KV. It is a [Cloudflare D1](https://developers.cloudflare.com/d1/) database, which speaks SQLite.
+
+```ts
+const env = yield* WorkerEnv;
+const { results } = yield* Effect.tryPromise(() =>
+    env.DB.prepare('SELECT id, title FROM notes WHERE book_id = ?').bind(bookId).all(),
+);
+```
+
+- **Transactions** — D1 has no `BEGIN` or `COMMIT` and rejects them. Each statement, each `batch()`, and each migration file runs in its own transaction. See [Enforcing rules](#enforcing-rules).
+- **Amounts** — Store them as text, like the decimal strings Bkper returns, or as integers in the smallest unit. Never as `REAL`: floating point and JavaScript numbers lose precision.
+- **Limits** — A query takes at most 100 bound parameters, so insert many rows in chunks. A `batch()` counts as one query. A database holds up to 10 GB. See [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
+
+### Local database
+
+`bkper app dev` runs a local database that persists in the `.mf/d1/` directory, so data survives restarts.
+
+- **Migrations** — Pending migrations are applied when `bkper app dev` starts, before the Worker serves requests. Restart it to apply a new migration. A failed migration stops `bkper app dev`.
+- **Start over** — Stop `bkper app dev`, delete `.mf/d1/`, and start it again. All migrations run on the new, empty database.
+- **Sample data** — Seed it with an ordinary script, for example one that calls your app's `/api/*` routes on `http://localhost:8787`. Keep sample data out of migrations: migrations also run on production.
+
+### Migrations
+
+The schema lives in SQL files in a `migrations/` folder at the app root:
+
+```txt
+my-app/
+└── migrations/
+    ├── 0001_create_notes.sql
+    └── 0002_add_notes_due_date.sql
+```
+
+- **Naming** — Start each name with a zero-padded number. Migrations are applied in name order, and only top-level `.sql` files count.
+- **Applied once** — Each applied migration is recorded by name in a `d1_migrations` table, the same one Wrangler uses. Never edit or rename an applied migration; add a new one instead.
+- **Plain SQL** — Write SQLite SQL, without `BEGIN` or `COMMIT`: each file runs as one transaction, so a failing file changes nothing. If a tool generates your migrations, have it write flat `.sql` files into `migrations/`.
+- **Foreign keys** — D1 enforces them. Start a migration that rebuilds a table with `PRAGMA defer_foreign_keys = true;`.
+- **Additive changes** — Old code keeps running while a deploy migrates the database. See [Database migrations](https://bkper.com/docs/platform/apps/deploying.md#database-migrations) for the rule and how deploys apply migrations.
+
+SQL files in `migrations/` without `D1` declared make `bkper app deploy` stop with an error.
+
+### Enforcing rules
+
+Without `BEGIN` and `COMMIT`, reading a row and then writing based on it can race with another request. Check the rule and write in the same call to D1:
+
+- **One write** — Put the rule in the `WHERE` of an `UPDATE ... RETURNING`. `.first()` returns `null` when the rule blocked it.
+- **Several writes** — Send them in one `batch()`, which is all-or-nothing: if one statement fails, the whole batch rolls back. Guard the rule with a constraint (`UNIQUE`, `CHECK`, `FOREIGN KEY`, `NOT NULL`) or a trigger that calls `RAISE(ABORT, '...')`, so that breaking it makes a statement fail.
+
+One write, a task can be claimed only while open:
+
+```ts
+const env = yield* WorkerEnv;
+const claimed = yield* Effect.tryPromise(() =>
+    env.DB.prepare("UPDATE tasks SET status = 'claimed', claimed_by = ? WHERE id = ? AND status = 'open' RETURNING id")
+        .bind(email, taskId)
+        .first(),
+);
+// claimed is null when the task was not open, so the API handler can answer 409.
+```
+
+Several writes, an invoice can be approved only once:
+
+```sql
+-- migrations/0003_create_approvals.sql
+CREATE TABLE approvals (
+    invoice_id TEXT PRIMARY KEY,
+    approved_by TEXT NOT NULL,
+    approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+```ts
+const env = yield* WorkerEnv;
+yield* Effect.tryPromise({
+    try: () =>
+        env.DB.batch([
+            env.DB.prepare('INSERT INTO approvals (invoice_id, approved_by) VALUES (?, ?)').bind(invoiceId, email),
+            env.DB.prepare("UPDATE invoices SET status = 'approved' WHERE id = ?").bind(invoiceId),
+        ]),
+    catch: (cause) =>
+        String(cause).includes('SQLITE_CONSTRAINT')
+            ? new ApprovalRejected({ invoiceId })
+            : new DatabaseFailed({ cause }),
+});
+```
+
+A second approval violates the primary key, so the batch fails and the invoice is not updated again. D1 reports a broken constraint as `SQLITE_CONSTRAINT`, so only that becomes `ApprovalRejected`, which the API handler can map to a `409`. Any other failure stays an error.
+
+> **Caution: An UPDATE that matches no rows is not a failure**
+> It does not roll back the batch, and the other statements still apply. When a rule needs more than one write, guard it with a constraint or a trigger, not a conditional update.
+### Who sees which rows
+
+The database belongs to the app, like KV. The app's own code decides which rows each user or Book can read and change, for example by storing the Book ID with each row and checking access before every query. See [App Security](https://bkper.com/docs/platform/apps/security.md) for authorization checks.
+
 ## Type generation
 
-The `env.d.ts` file provides TypeScript types for the Worker environment — KV bindings, secrets, and other platform services. It's auto-generated based on your `bkper.yaml` configuration and checked into version control.
+The `env.d.ts` file provides TypeScript types for the Worker environment — KV bindings, the `DB` database, secrets, and other platform services. It's auto-generated based on your `bkper.yaml` configuration and checked into version control.
 
 Rebuild it after changing services or secrets in `bkper.yaml`:
 
 ```bash
 bkper app build
 ```
+
+`npm run check` fails when the committed `env.d.ts` or `.dev.vars.example` is out of date.
+
+## Checks
+
+`npm run check` is the single gate before considering a change complete. It runs:
+
+- **Formatting** — oxfmt; fix with `npm run format`.
+- **Lint and types** — oxlint with the Cloudflare and Effect strict presets, type-checked on tsrs, warnings denied (`oxlint.config.ts`).
+- **Module boundaries** — per-folder import and global rules in `oxlint.config.ts`, such as client and server never importing each other.
+- **Test presence** — each component, Query, and API handler group has a test beside it.
+- **Tests** — Vitest in every workspace, including the OpenAPI contract snapshot. Tests sit beside the code they test and never touch live Books.
+- **Client build** — the production build.
+- **UI baseline** — Web Awesome, Bkper design tokens, and the theme script.
+- **Generated files** — `env.d.ts` and `.dev.vars.example` match `bkper.yaml`.
+- **Agent guidance** — `AGENTS.md` keeps its guidance markers, and the Web Awesome agent skills are synced.
+
+Run parts on their own with `npm test`, `npm run lint`, or `npm run typecheck`. Never loosen a lint rule, type-check flag, or test to get green; a lint exception needs its reason written next to it in `oxlint.config.ts`.
 
 ## The development loop
 
@@ -129,7 +244,10 @@ To show live, an app needs:
 export default defineConfig(() => {
     const liveHost = process.env.BKPER_LIVE_HOST;
     return {
-        // ...
+        plugins: [
+            ...(liveHost ? [] : [DevToolsVite.plugin()]),
+            // ...
+        ],
         server: {
             // ...
             ...(liveHost
@@ -140,10 +258,12 @@ export default defineConfig(() => {
 });
 ```
 
+Effect UI DevTools stays off there: it talks to `127.0.0.1`, which the live page's browser cannot reach.
+
 The events tunnel does not run in the agent's workspace, and only the person's browser reaches the live app. Test event handlers and integrations on a preview with `bkper app deploy --preview`.
 
 ## Debugging
 
 - **Server errors** — Check the terminal output from `bkper app dev`. Worker runtime errors appear here.
 - **Event handler errors** — Check the Bkper activity stream. Click on an event handler response to see the result or error, and replay failed events.
-- **Client errors** — Use browser DevTools. The Vite dev server provides source maps.
+- **Client errors** — Use browser DevTools and the Effect UI DevTools panel the local dev server adds. The Vite dev server provides source maps.

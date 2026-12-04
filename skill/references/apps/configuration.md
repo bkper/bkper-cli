@@ -175,7 +175,7 @@ For apps deployed to the [Bkper Platform](https://bkper.com/docs/platform/apps/o
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `deployment.server`             | TypeScript entry point for the single server Worker. It serves `/api/*`, `/events`, and static assets.                 |
 | `deployment.client`             | Optional Vite/static client root. Built assets are deployed with the same Worker.                                      |
-| `deployment.services`           | Platform services to provision. Currently: `KV` (key-value storage).                                                   |
+| `deployment.services`           | Platform services to provision: `KV` (key-value storage, bound as `env.KV`) and `D1` (SQL database, bound as `env.DB`). Durable Objects are not supported in app Workers. |
 | `deployment.secrets`            | Secret names used by the app. Managed via `bkper app secrets`.                                                         |
 | `deployment.compatibility_date` | [Cloudflare Workers compatibility date](https://developers.cloudflare.com/workers/configuration/compatibility-dates/). |
 

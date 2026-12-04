@@ -11,13 +11,13 @@ Model output is a suggestion, not permission to change a Book. Keep decisions ab
 - **Text or a custom JSON object?** Ask a language model (LLM), such as `gpt-luna`, with AI SDK's Open Responses provider, `@ai-sdk/open-responses`.
 - **A conversation that works on Books?** Reading and comparing Books, computing with scripts, delivering files, remembering earlier messages: [run an agent](#run-an-agent) with the Managed Agent API instead of calling a model.
 
-By default, add the SDK to the **Worker** package. Keep the call in a server service used by your authenticated app API route, and define the route's request and response in the app's Zod/OpenAPI contract. For inference used only by the UI, the client can also [call Bkper AI directly](#call-from-the-browser).
+By default, add the SDK to the **Worker** package. Keep the call in a server service used by your authenticated app API route, and define the route's request and response in the app's shared API contract. In the template, wrap the SDK or `fetch` call in a connector under `server/src/connectors/`, the only place allowed to call `fetch`, and use it from the service. For inference used only by the UI, the client can also [call Bkper AI directly](#call-from-the-browser).
 
 ## Keep authentication in the platform
 
 For an interactive app, the flow is:
 
-1. The client calls a typed app `/api/*` route through `auth.authenticatedFetch()` or another authenticated client.
+1. The client calls a typed app `/api/*` route through its typed API client, which sends the user's token.
 2. Bkper verifies the user's token, removes it before invoking the Worker, and establishes user and app context for outbound requests.
 3. The Worker calls Bkper AI. Platform outbound adds authorization and app attribution. **Do not read, forward, or store the user's token in the Worker.**
 
@@ -25,7 +25,7 @@ An authenticated `/events` handler has the same outbound context. A page request
 
 ## Call from the browser
 
-The client can call Bkper AI directly with `auth.authenticatedFetch()`, which sends the signed-in user's token. Choose the path by what the inference needs:
+The client can call Bkper AI directly with the signed-in user's token, from a client connector that gets it from the `Auth` service. Choose the path by what the inference needs:
 
 |                                     | App API route                      | Browser                                         |
 | ----------------------------------- | ---------------------------------- | ----------------------------------------------- |
@@ -125,7 +125,9 @@ export async function readInvoice(email: string): Promise {
 ```ts
 import { createOpenResponses } from '@ai-sdk/open-responses';
 import { generateText, Output } from 'ai';
-import { z } from 'zod';
+import { Schema } from 'effect';
+
+const ReviewNote = Schema.Struct({ note: Schema.String });
 
 const llmClient = createOpenResponses({
     name: 'bkper-ai',
@@ -137,7 +139,7 @@ export async function draftReviewNote(description: string) {
         model: llmClient('gpt-luna'),
         system: 'Draft a short, neutral review note. Do not invent facts.',
         prompt: description,
-        output: Output.object({ schema: z.object({ note: z.string() }) }),
+        output: Output.object({ schema: Schema.toStandardJSONSchemaV1(Schema.toStandardSchemaV1(ReviewNote)) }),
     });
     return output;
 }
@@ -145,7 +147,7 @@ export async function draftReviewNote(description: string) {
 
 - **No `apiKey`.** The provider then sends no `Authorization` header, and platform outbound adds it.
 - **`url`** is the full `/v1/responses` URL.
-- **`output`** is parsed and validated against your schema by AI SDK. The provider requests strict structured output, which every Bkper language model supports.
+- **`output`** is parsed and validated against your schema by AI SDK, which takes an Effect Schema as a Standard Schema with its JSON Schema. The provider requests strict structured output, which every Bkper language model supports.
 
 Keep schemas simple. Constraints such as a string's minimum or maximum length may not be supported by every model's strict JSON Schema subset; check them in code after generation.
 

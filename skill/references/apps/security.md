@@ -14,6 +14,16 @@ See [App Architecture](https://bkper.com/docs/platform/apps/architecture.md) for
 
 Platform authentication identifies the Bkper user and provides outbound authentication for server-side Bkper requests. Your app must still decide which authenticated users may perform each operation. Protect sensitive data and actions in the server API; client-side checks may improve the UI, but they are not an authorization boundary.
 
+In the template, a service in `server/src/services/` runs these checks with the `BkperApi` connector and fails with a tagged error. The API handler maps that error to `ApiForbidden`, a `403` with the API error body, as `server/src/services/Balances.ts` and `server/src/api/ApiV1Handlers.ts` do for view permission:
+
+```ts
+Effect.catchTag('BookPermissionDenied', error =>
+    Effect.fail(new ApiForbidden({ success: false, error: { code: '403', message: error.message } })),
+);
+```
+
+The examples below run inside a service's `Effect.gen` function, with `bkper` from `yield* BkperApi`. Add connector methods such as `getUser` and `getApps` to `server/src/connectors/BkperApi.ts`, and tagged errors such as `OutsideOrganization` beside the service, when you need them.
+
 ### Restrict an internal app by user domain
 
 For an app intended only for people in one organization, authorize the authenticated user's hosted domain:
@@ -21,11 +31,10 @@ For an app intended only for people in one organization, authorize the authentic
 ```ts
 const ALLOWED_DOMAIN = 'example.com';
 
-const user = await context.bkper.getUser();
-const domain = user.getHostedDomain()?.toLowerCase();
+const user = yield* bkper.getUser();
 
-if (domain !== ALLOWED_DOMAIN) {
-    return c.json(buildApiError('FORBIDDEN', 'This app is restricted to your organization'), 403);
+if (user.hostedDomain?.toLowerCase() !== ALLOWED_DOMAIN) {
+    return yield* new OutsideOrganization();
 }
 ```
 
@@ -34,17 +43,12 @@ if (domain !== ALLOWED_DOMAIN) {
 When an operation acts on a Book, use an explicit permission allowlist appropriate to that operation. For an operation that requires edit access:
 
 ```ts
-import { Permission } from 'bkper-js';
+const EDIT_PERMISSIONS: ReadonlySet<bkper.Book['permission']> = new Set(['EDITOR', 'OWNER']);
 
-const EDIT_PERMISSIONS: readonly Permission[] = [Permission.EDITOR, Permission.OWNER];
+const book = yield* bkper.getBook(bookId);
 
-const book = await context.bkper.getBook(bookId);
-
-if (!EDIT_PERMISSIONS.includes(book.getPermission())) {
-    return c.json(
-        buildApiError('FORBIDDEN', 'Editor or owner permission required for this operation'),
-        403
-    );
+if (!EDIT_PERMISSIONS.has(book.permission)) {
+    return yield* new BookPermissionDenied({ permission: book.permission });
 }
 ```
 
@@ -55,16 +59,14 @@ Read, posting, and other operations may require different policies. Choose the m
 Having permission to access a Book does not mean the app is installed in that Book. If an app is only supposed to be used with Books where it is installed, verify installation:
 
 ```ts
-const APP_ID = 'my-app';
+const installedApps = yield* bkper.getApps(bookId);
 
-const book = await context.bkper.getBook(bookId);
-const installedApps = await book.getApps();
-const isInstalled = installedApps.some(app => app.getId() === APP_ID);
-
-if (!isInstalled) {
-    return c.json(buildApiError('FORBIDDEN', 'This app is not installed in this Book'), 403);
+if (!installedApps.some(app => app.id === APP_ID)) {
+    return yield* new AppNotInstalled({ bookId });
 }
 ```
+
+`APP_ID` comes from `server/src/appId.ts`.
 
 ## Next Steps
 

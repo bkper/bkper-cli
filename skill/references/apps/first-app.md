@@ -36,7 +36,7 @@ This tutorial walks you through building and deploying a Bkper app from scratch.
 
 5. **Make a change**
 
-    Edit `server/src/events/handlers/transaction-checked.ts` and save. The Worker reloads automatically. Check another transaction to see your change.
+    Change the draft's percentage in `server/src/services/TransactionDrafts.ts`, or which events it answers in `server/src/events/TransactionChecked.ts`, and save. The Worker reloads automatically. Check another transaction to see your change, then update the tests beside those files.
 
 6. **Customize your listing**
 
@@ -64,6 +64,8 @@ This tutorial walks you through building and deploying a Bkper app from scratch.
     npm run check
     npm run deploy
     ```
+
+    `npm run check` verifies formatting, lint with type checking, tests, and the client build. See [Development Experience → Checks](https://bkper.com/docs/platform/apps/development.md#checks).
 
     Deployment is explicit: syncing or pushing source does not deploy the app. Your app is live at `https://my-app.bkper.app`. See [Building & Deploying](https://bkper.com/docs/platform/apps/deploying.md) for preview environments, secrets, and KV.
 

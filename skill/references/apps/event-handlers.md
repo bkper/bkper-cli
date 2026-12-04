@@ -26,25 +26,24 @@ Handler responses are recorded in the activity that triggered the event. You can
 
 ### Response format
 
-Your handler must return a response in this format:
+Your handler must return a response in this format, `EventResult` in the template's `server/src/events/BkperEvent.ts`:
 
 ```ts
-{ result?: string | string[] | boolean; error?: string; warning?: string }
+interface EventResult {
+    readonly result?: string | ReadonlyArray<string> | boolean;
+    readonly error?: string;
+    readonly warning?: string;
+}
 ```
 
 - The `result` is recorded as the handler response in the book activity
 - If you return `{ result: false }`, the response is suppressed and not recorded
 - Errors like `{ error: "This is an error" }` show up as error responses
 
-To show the full error stack trace for debugging:
+The template answers failures as `error`, so a person sees them in the Book's activity:
 
-```ts
-try {
-    // handler logic
-} catch (err) {
-    return { error: err instanceof Error ? err.message : String(err) };
-}
-```
+- **Bkper rejected the handler's change** — Bkper's message, such as a missing permission.
+- **Any other failure** — a generic message. The details go to the Worker logs.
 
 ### HTML in responses
 
@@ -68,25 +67,24 @@ error:true
 
 ## Preventing loops
 
-When your event handler creates or modifies transactions, those changes fire new events. To prevent infinite loops, check the `event.agent.id` field:
+When your event handler creates or modifies transactions, those changes fire new events. To prevent infinite loops, check the `event.agent.id` field, as the template's `server/src/events/TransactionChecked.ts` does:
 
 ```ts
-function handleEvent(event: bkper.Event) {
-    // Skip events triggered by this app
-    if (event.agent?.id === 'your-app-id') {
-        return { result: false };
-    }
+const OwnAgent = Schema.Struct({ id: Schema.Literal(APP_ID) });
 
-    // Process the event
-    // ...
+// Skip events triggered by this app
+if (Schema.is(OwnAgent)(event.agent)) {
+    return { result: false };
 }
 ```
+
+`APP_ID` lives in `server/src/appId.ts`; `bkper app init` sets it to your app id.
 
 This pattern is essential for any handler that writes back to the same book.
 
 ## Authentication
 
-Platform-hosted event handlers use the same server-side Bkper API pattern as `/api/*` routes:
+Platform-hosted event handlers use the same server-side Bkper API pattern as `/api/*` routes. In the template, the `BkperApi` connector does it for both:
 
 ```ts
 const bkper = new Bkper();
@@ -103,29 +101,20 @@ For [self-hosted](https://bkper.com/docs/platform/apps/self-hosted.md) setups, t
 
 ## Event routing pattern
 
-On the Bkper Platform, your server Worker uses [Hono](https://hono.dev) to receive webhook calls at `/events`. A typical pattern routes events by type:
+On the Bkper Platform, `server/src/events/EventRoutes.ts` receives webhook calls at `/events`. It decodes the payload with the `BkperEvent` Schema, answers `400` when it is invalid, and routes events by type:
 
 ```ts
-import { Bkper, Book } from 'bkper-js';
-
-app.post('/events', async c => {
-    const event: bkper.Event = await c.req.json();
-
-    if (!event.book) {
-        return c.json({ error: 'Missing book in event payload' }, 400);
-    }
-
-    const bkper = new Bkper();
-    const book = new Book(event.book, bkper.getConfig());
-
+const dispatch = (event: BkperEvent) => {
     switch (event.type) {
         case 'TRANSACTION_CHECKED':
-            return c.json(await handleTransactionChecked(book, event));
+            return handleTransactionChecked(event);
         default:
-            return c.json({ result: false });
+            return Effect.succeed({ result: false });
     }
-});
+};
 ```
+
+Each handler decodes the part of `data` it needs with its own Schema, skips events it does not handle, and delegates the change to a service in `server/src/services/`. To handle another event type, subscribe to it in `bkper.yaml`, add a handler beside `TransactionChecked.ts`, and add its case to `dispatch`.
 
 ## The Event object
 

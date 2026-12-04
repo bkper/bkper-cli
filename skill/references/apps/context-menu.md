@@ -97,7 +97,7 @@ window.addEventListener('message', event => {
 });
 ```
 
-`handleAppUrlChange` is App logic, best in the module that [owns the URL](https://bkper.com/docs/platform/apps/quality.md#client-state): it takes the Book's context, keeps the App's own state, such as its selection, and replaces the URL without reloading. The App can update internal state, notify components, refresh data, change its UI, or ignore the message. Bkper only communicates the new URL; it does not reload the iframe or apply the context inside the App.
+`handleAppUrlChange` is App logic, best in the part of the App that [owns the URL](https://bkper.com/docs/platform/apps/quality.md#client-state): it takes the Book's context, keeps the App's own state, such as its selection, and replaces the URL without reloading. The App can update internal state, notify components, refresh data, change its UI, or ignore the message. Bkper only communicates the new URL; it does not reload the iframe or apply the context inside the App.
 
 Apps opened with `NEW_TAB` do not receive this message. Their context is set only by the URL used to open the tab.
 
@@ -153,7 +153,9 @@ Bkper ignores the message when any of these is true:
 
 For a valid request, Bkper navigates as follows:
 
-- **Book pages** (Transactions and Accounts, under `/books/{bookId}/`): Bkper navigates without reloading and adds a browser history entry, so Back returns to the previous page. The App stays open: Bkper sets the App in the URL, replacing any other App given there. An expanded panel returns to sidebar size, so the destination is visible.
+- **Book pages** (Transactions and Accounts, under `/books/{bookId}/`): Bkper navigates without reloading and adds a browser history entry, so Back returns to the previous page. Then, in the panel:
+    - **A URL that names Bkper Agent** (`app=bkper-agent`): Bkper keeps it, and the Agent replaces the App in the same panel. See [Opening Bkper Agent with a prompt](#opening-bkper-agent-with-a-prompt).
+    - **Any other URL**: the App stays open. Bkper sets the App in the URL, replacing any other App given there. An expanded panel returns to sidebar size, so the destination is visible.
 - **Other Bkper pages**: Bkper loads the page as a normal navigation, which closes the panel.
 
 The usual Bkper rules apply at the destination:
@@ -203,6 +205,41 @@ document.addEventListener('click', event => {
     window.parent.postMessage({ type: 'bkper:navigate', url: link.href }, BKPER_ORIGIN);
 });
 ```
+
+#### Opening Bkper Agent with a prompt
+
+An App can hand the user to Bkper Agent with a request ready to send, such as asking the agent to fix what the App found. Navigate to a Book page with two parameters:
+
+- `app=bkper-agent` names the Agent.
+- `q` is the prompt: the request, as plain text.
+
+```js
+const url = new URL('/books/abc123/transactions', BKPER_ORIGIN);
+url.searchParams.set('app', 'bkper-agent');
+url.searchParams.set(
+    'q',
+    'Help me organize the groups of this Book for a balance sheet and an income statement. Change groups only, not transactions.'
+);
+window.parent.postMessage({ type: 'bkper:navigate', url: url.href }, BKPER_ORIGIN);
+```
+
+`URLSearchParams` encodes the prompt. When building the URL as a string, encode it with `encodeURIComponent`.
+
+The Agent opens in the panel, in a new session, with the prompt in its message box. These rules apply:
+
+- **Never sent by itself.** The user reads the prompt, edits it if needed, and sends it. The agent can change Books, so a link never acts with one click.
+- **One plain-text value of 1 to 2,000 characters**, counted after trimming spaces. Anything else is ignored whole, never cut, and the Agent opens with an empty message box:
+    - A missing or empty `q`.
+    - More than one `q`.
+    - A `q` longer than 2,000 characters.
+- **Only with `app=bkper-agent`.** Without it, Bkper ignores `q` on Book pages, so it never mixes with the Book's `query`.
+- **Always a new session for a valid prompt.** A `sessionId` or `appState` in the same URL is then ignored.
+- **Read once.** Bkper removes `q` from the Book URL as the Agent opens, so a reload, Back, or a shared link of the Book does not fill it in again.
+- **The user's own message.** The agent works with the user's access only. Write the prompt as a request the user would make, in their language, naming what the App found, such as Book, group, and account names.
+
+Other Bkper pages that show the Agent take the same parameters, such as the Books list (`https://bkper.app/books?app=bkper-agent&q=…`). Navigating to them loads the page as a normal navigation, which closes the panel and opens the Agent there.
+
+In a `NEW_TAB` App, or wherever `navigate` is not supported, use the same URL as a plain link. It opens the Agent with the prompt in a new tab. Learn more about [prompt links](https://bkper.com/docs/ai/bkper-agent/prompt-links.md).
 
 #### Showing the Book
 
