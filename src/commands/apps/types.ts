@@ -90,7 +90,7 @@ export type Environment = 'preview' | 'production';
 export interface SourceDeploymentConfig {
     server: string; // TypeScript Worker entry point (.ts file)
     client?: string; // Vite/static client root
-    services?: string[]; // List of services (e.g., ['KV', 'D1'])
+    services?: string[]; // List of services (e.g., ['KV', 'DB'])
     secrets?: string[]; // List of secret names (e.g., ['API_KEY'])
     compatibilityDate?: string; // camelCase in TS, maps from compatibility_date in YAML
 }

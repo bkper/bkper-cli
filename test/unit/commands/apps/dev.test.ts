@@ -165,7 +165,7 @@ deployment:
                     'deployment:',
                     '  server: server/src/index.ts',
                     '  services:',
-                    '    - D1',
+                    '    - DB',
                 ].join('\n') + '\n'
             );
             fs.writeFileSync(

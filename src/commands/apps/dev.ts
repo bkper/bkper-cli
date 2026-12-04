@@ -95,8 +95,8 @@ export async function dev(options: DevOptions = {}): Promise<void> {
         sharedLogger.info('No shared package found');
     }
 
-    const hasD1 = deployConfig.services?.includes('D1') === true;
-    if (hasD1) {
+    const hasDatabase = deployConfig.services?.includes('DB') === true;
+    if (hasDatabase) {
         const migrations = readMigrations(process.cwd());
         if (migrations.length > 0) {
             serverLogger.info('Applying database migrations...');
@@ -275,7 +275,7 @@ export async function dev(options: DevOptions = {}): Promise<void> {
     mf = await createWorkerServer(deployConfig.server, {
         port: serverPort,
         kvNamespaces: deployConfig.services?.includes('KV') ? ['KV'] : [],
-        d1Databases: hasD1 ? ['DB'] : [],
+        d1Databases: hasDatabase ? ['DB'] : [],
         vars: devVars,
         compatibilityDate: deployConfig.compatibilityDate,
         persist: true,

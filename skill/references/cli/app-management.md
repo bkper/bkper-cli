@@ -301,7 +301,7 @@ Use `--preview` to manage preview secrets.
 
 ## Database
 
-Apps that declare `D1` in `deployment.services` get one SQL database per environment, bound as `env.DB`. Work with the deployed data from the app directory:
+Apps that declare `DB` in `deployment.services` get one SQL database per environment (Cloudflare D1), bound as `env.DB`. Work with the deployed data from the app directory:
 
 ```bash
 # Run SQL on the preview database (or pipe the SQL via stdin)
@@ -541,7 +541,7 @@ deployment:
     # See: https://developers.cloudflare.com/kv/
     services:
         - KV # Key-value storage
-        - D1 # SQL database bound as env.DB; schema from migrations/*.sql
+        - DB # SQL database (Cloudflare D1) bound as env.DB; schema from migrations/*.sql
 
     # Secret names managed with bkper app secrets
     secrets:

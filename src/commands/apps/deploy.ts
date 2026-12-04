@@ -209,17 +209,17 @@ export async function deployApp(options: DeployOptions = {}): Promise<void> {
 }
 
 /**
- * Reads the migrations to send with a deploy. They need the D1 database, so
- * migrations without D1 declared are refused rather than silently skipped.
+ * Reads the migrations to send with a deploy. They need the DB service, so
+ * migrations without DB declared are refused rather than silently skipped.
  */
 export function readDeployMigrations(
     deploymentConfig: SourceDeploymentConfig,
     projectRoot: string
 ): Migration[] {
     const migrations = readMigrations(projectRoot);
-    if (migrations.length > 0 && !hasD1(deploymentConfig)) {
+    if (migrations.length > 0 && !hasDatabase(deploymentConfig)) {
         throw new Error(
-            `Found ${MIGRATIONS_DIR}/*.sql files but no database: add D1 to deployment.services in bkper.yaml`
+            `Found ${MIGRATIONS_DIR}/*.sql files but no database: add DB to deployment.services in bkper.yaml`
         );
     }
     return migrations;
@@ -260,8 +260,8 @@ export function renderDeployDatabase(database: DeployDatabaseResult): void {
     }
 }
 
-function hasD1(deploymentConfig: SourceDeploymentConfig): boolean {
-    return deploymentConfig.services?.includes('D1') === true;
+function hasDatabase(deploymentConfig: SourceDeploymentConfig): boolean {
+    return deploymentConfig.services?.includes('DB') === true;
 }
 
 export function resolveSourceDeployPaths(
@@ -290,7 +290,7 @@ export function buildPlatformDeployMetadata(
     if (kvBindings && kvBindings.length > 0) {
         metadata.bindings = { kv_namespaces: kvBindings };
     }
-    if (hasD1(deploymentConfig)) {
+    if (hasDatabase(deploymentConfig)) {
         metadata.bindings = { ...metadata.bindings, d1_databases: [{ binding: 'DB' }] };
     }
 

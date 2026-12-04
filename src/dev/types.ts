@@ -113,7 +113,7 @@ export function generateEnvTypes(config: DeploymentConfig): string {
     const hasServices = config.services && config.services.length > 0;
     const hasSecrets = config.secrets && config.secrets.length > 0;
     const hasKV = config.services?.includes('KV');
-    const hasD1 = config.services?.includes('D1');
+    const hasDatabase = config.services?.includes('DB');
     const hasStaticAssets = config.hasStaticAssets === true;
 
     // Add services section
@@ -122,7 +122,7 @@ export function generateEnvTypes(config: DeploymentConfig): string {
         for (const service of config.services!) {
             if (service === 'KV') {
                 lines.push('  KV: KVNamespace;');
-            } else if (service === 'D1') {
+            } else if (service === 'DB') {
                 lines.push('  DB: D1Database;');
             }
             // Add more services as needed
@@ -158,7 +158,7 @@ export function generateEnvTypes(config: DeploymentConfig): string {
         lines.push(KV_TYPES.trim());
     }
 
-    if (hasD1) {
+    if (hasDatabase) {
         lines.push('');
         lines.push('// D1 types (inline, no external dependency)');
         lines.push(D1_TYPES.trim());

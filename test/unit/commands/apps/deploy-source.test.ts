@@ -87,10 +87,10 @@ describe('CLI - apps deploy source paths', function () {
         expect(metadata).to.be.undefined;
     });
 
-    it('should bind the D1 database as DB alongside KV', function () {
+    it('should bind the DB service as a D1 database alongside KV', function () {
         const metadata = buildPlatformDeployMetadata({
             server: 'server/src/index.ts',
-            services: ['KV', 'D1'],
+            services: ['KV', 'DB'],
         });
 
         expect(metadata).to.deep.equal({
@@ -125,12 +125,12 @@ describe('CLI - apps deploy D1 migrations', function () {
         fs.writeFileSync(path.join(dir, name), sql);
     }
 
-    it('should send the migrations field sorted by name when D1 is declared', function () {
+    it('should send the migrations field sorted by name when DB is declared', function () {
         writeMigration('0002_more.sql', 'CREATE TABLE b (id INTEGER);');
         writeMigration('0001_init.sql', 'CREATE TABLE a (id INTEGER);');
 
         const migrations = deployModule.readDeployMigrations(
-            { server: 'server/src/index.ts', services: ['D1'] },
+            { server: 'server/src/index.ts', services: ['DB'] },
             projectRoot
         );
         const formData = deployModule.buildDeployFormData({
@@ -147,7 +147,7 @@ describe('CLI - apps deploy D1 migrations', function () {
 
     it('should not send a migrations field when there are no migrations', function () {
         const migrations = deployModule.readDeployMigrations(
-            { server: 'server/src/index.ts', services: ['D1'] },
+            { server: 'server/src/index.ts', services: ['DB'] },
             projectRoot
         );
         const formData = deployModule.buildDeployFormData({
@@ -158,7 +158,7 @@ describe('CLI - apps deploy D1 migrations', function () {
         expect(formData.has('migrations')).to.be.false;
     });
 
-    it('should refuse migrations when D1 is not declared', function () {
+    it('should refuse migrations when DB is not declared', function () {
         writeMigration('0001_init.sql', 'CREATE TABLE a (id INTEGER);');
 
         expect(() =>
@@ -166,7 +166,7 @@ describe('CLI - apps deploy D1 migrations', function () {
                 { server: 'server/src/index.ts', services: ['KV'] },
                 projectRoot
             )
-        ).to.throw(/D1/);
+        ).to.throw(/add DB to deployment\.services/);
     });
 
     it('should print applied migrations and the restore point', function () {

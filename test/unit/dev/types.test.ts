@@ -49,8 +49,8 @@ describe('Types Generation Module', function () {
             expect(result).not.to.include('API_KEY: string');
         });
 
-        it('should generate a typed DB binding when D1 is declared', function () {
-            const result = generateEnvTypes({ services: ['KV', 'D1'] });
+        it('should generate a typed DB binding when DB is declared', function () {
+            const result = generateEnvTypes({ services: ['KV', 'DB'] });
 
             expect(result).to.include('KV: KVNamespace;');
             expect(result).to.include('DB: D1Database;');
@@ -58,10 +58,16 @@ describe('Types Generation Module', function () {
             expect(result).to.include('interface D1PreparedStatement');
         });
 
-        it('should not include D1 types when D1 is not declared', function () {
+        it('should not include D1 types when DB is not declared', function () {
             const result = generateEnvTypes({ services: ['KV'] });
 
             expect(result).not.to.include('D1Database');
+        });
+
+        it('should not treat D1 as the name of the DB service', function () {
+            const result = generateEnvTypes({ services: ['D1'] });
+
+            expect(result).not.to.include('DB: D1Database;');
         });
 
         it('should generate types with secrets only', function () {
