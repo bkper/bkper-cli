@@ -5,8 +5,15 @@ import { getStoredOAuthToken } from '../../auth/local-auth-service.js';
 import { createPlatformClient } from '../../platform/client.js';
 import { createAssetManifest, readAssetFiles } from './bundler.js';
 import { handleError, loadAppConfig, loadSourceDeploymentConfig } from './config.js';
+import { MIGRATIONS_DIR, readMigrations, type Migration } from './migrations.js';
 import {prepareManagedDeploySource, type DeploySourceMetadata} from './source-workflow.js';
-import type { AppStatus, DeployOptions, Environment, SourceDeploymentConfig } from './types.js';
+import type {
+    AppStatus,
+    DeployDatabaseResult,
+    DeployOptions,
+    Environment,
+    SourceDeploymentConfig,
+} from './types.js';
 
 interface StatusPlatformClient {
     GET(
@@ -41,6 +48,7 @@ function getStatusDependencies(
 interface PlatformDeployMetadata {
     bindings?: {
         kv_namespaces?: Array<{ binding: string }>;
+        d1_databases?: Array<{ binding: 'DB' }>;
     };
     compatibility_date?: string;
     source?: DeploySourceMetadata;
@@ -75,6 +83,14 @@ export async function deployApp(options: DeployOptions = {}): Promise<void> {
     if (!deploymentConfig) {
         console.error('Error: No deployment configuration found in bkper.yaml');
         console.error('Expected deployment section with server entry point');
+        process.exit(1);
+    }
+
+    let migrations: Migration[];
+    try {
+        migrations = readDeployMigrations(deploymentConfig, process.cwd());
+    } catch (error) {
+        console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
         process.exit(1);
     }
 
@@ -149,18 +165,13 @@ export async function deployApp(options: DeployOptions = {}): Promise<void> {
     const queryParams: { env: Environment } = { env };
     const metadata = buildPlatformDeployMetadata(deploymentConfig, deploySource);
 
-    // Create multipart form data
-    const formData = new FormData();
-    formData.append('bundle', new Blob([bundle], { type: 'application/javascript+module' }));
-    if (metadata) {
-        formData.append('metadata', JSON.stringify(metadata));
-    }
-    if (assetManifest) {
-        formData.append('assetManifest', JSON.stringify(assetManifest));
-    }
-    if (assetFiles) {
-        formData.append('assetFiles', JSON.stringify(assetFiles));
-    }
+    const formData = buildDeployFormData({
+        bundle,
+        metadata,
+        assetManifest,
+        assetFiles,
+        migrations,
+    });
 
     // Note: Do NOT set Content-Type header manually - fetch will set it automatically
     // with the proper boundary when using FormData
@@ -192,6 +203,65 @@ export async function deployApp(options: DeployOptions = {}): Promise<void> {
         console.log(`  Actor: ${data.source.actorId}`);
         console.log(`  Server time: ${data.updatedAt}`);
     }
+    if (data.database) {
+        renderDeployDatabase(data.database);
+    }
+}
+
+/**
+ * Reads the migrations to send with a deploy. They need the D1 database, so
+ * migrations without D1 declared are refused rather than silently skipped.
+ */
+export function readDeployMigrations(
+    deploymentConfig: SourceDeploymentConfig,
+    projectRoot: string
+): Migration[] {
+    const migrations = readMigrations(projectRoot);
+    if (migrations.length > 0 && !hasD1(deploymentConfig)) {
+        throw new Error(
+            `Found ${MIGRATIONS_DIR}/*.sql files but no database: add D1 to deployment.services in bkper.yaml`
+        );
+    }
+    return migrations;
+}
+
+export function buildDeployFormData(parts: {
+    bundle: Buffer;
+    metadata?: PlatformDeployMetadata;
+    assetManifest?: Record<string, { hash: string; size: number }>;
+    assetFiles?: Record<string, string>;
+    migrations: Migration[];
+}): FormData {
+    const formData = new FormData();
+    formData.append('bundle', new Blob([parts.bundle], { type: 'application/javascript+module' }));
+    if (parts.metadata) {
+        formData.append('metadata', JSON.stringify(parts.metadata));
+    }
+    if (parts.assetManifest) {
+        formData.append('assetManifest', JSON.stringify(parts.assetManifest));
+    }
+    if (parts.assetFiles) {
+        formData.append('assetFiles', JSON.stringify(parts.assetFiles));
+    }
+    if (parts.migrations.length > 0) {
+        formData.append('migrations', JSON.stringify(parts.migrations));
+    }
+    return formData;
+}
+
+export function renderDeployDatabase(database: DeployDatabaseResult): void {
+    if (database.appliedMigrations.length > 0) {
+        console.log(`  Applied migrations: ${database.appliedMigrations.join(', ')}`);
+    } else {
+        console.log('  No pending migrations');
+    }
+    if (database.restorePoint) {
+        console.log(`  Restore point: ${database.restorePoint}`);
+    }
+}
+
+function hasD1(deploymentConfig: SourceDeploymentConfig): boolean {
+    return deploymentConfig.services?.includes('D1') === true;
 }
 
 export function resolveSourceDeployPaths(
@@ -219,6 +289,9 @@ export function buildPlatformDeployMetadata(
 
     if (kvBindings && kvBindings.length > 0) {
         metadata.bindings = { kv_namespaces: kvBindings };
+    }
+    if (hasD1(deploymentConfig)) {
+        metadata.bindings = { ...metadata.bindings, d1_databases: [{ binding: 'DB' }] };
     }
 
     if (deploymentConfig.compatibilityDate) {

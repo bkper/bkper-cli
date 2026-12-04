@@ -2,7 +2,7 @@ import { App } from 'bkper-js';
 import fs from 'fs';
 import * as YAML from 'yaml';
 import { getErrorMessage } from '../../auth/auth-errors.js';
-import type { ErrorResponse, SourceDeploymentConfig } from './types.js';
+import type { ErrorResponse, MigrationFailedResponse, SourceDeploymentConfig } from './types.js';
 
 // =============================================================================
 // App Config Loading
@@ -119,6 +119,45 @@ export function createConfiguredApp(): App {
  * Handles error response from Platform API
  */
 export function handleError(error: ErrorResponse | unknown): never {
-    console.error(`Error: ${getErrorMessage(error)}`);
+    if (isMigrationFailedResponse(error)) {
+        const { migration, message, appliedMigrations, restorePoint } = error.error.details;
+        console.error(`Error: Migration ${migration} failed: ${message}`);
+        console.error(
+            `  Applied before the failure: ${
+                appliedMigrations.length > 0 ? appliedMigrations.join(', ') : 'none'
+            }`
+        );
+        if (restorePoint) {
+            console.error(`  Restore point: ${restorePoint}`);
+        }
+        console.error('  The new code was not deployed; the previous code keeps running.');
+    } else {
+        console.error(`Error: ${getErrorMessage(error)}`);
+    }
     process.exit(1);
+}
+
+function isMigrationFailedResponse(error: unknown): error is MigrationFailedResponse {
+    if (typeof error !== 'object' || error === null || !('error' in error)) {
+        return false;
+    }
+    const inner = error.error;
+    if (
+        typeof inner !== 'object' ||
+        inner === null ||
+        !('code' in inner) ||
+        !('details' in inner)
+    ) {
+        return false;
+    }
+    const details = inner.details;
+    return (
+        inner.code === 'MIGRATION_FAILED' &&
+        typeof details === 'object' &&
+        details !== null &&
+        'migration' in details &&
+        'message' in details &&
+        'appliedMigrations' in details &&
+        Array.isArray(details.appliedMigrations)
+    );
 }

@@ -149,5 +149,33 @@ describe('CLI - apps config functions', function () {
             expect(thrownError).to.equal(exitError);
             expect(consoleErrorStub.calledWith('Error: Invalid or expired token')).to.be.true;
         });
+
+        it('should print the failed migration, applied migrations and restore point, then exit 1', function () {
+            const consoleErrorStub = sinon.stub(console, 'error');
+            const exitStub = sinon.stub(process, 'exit').throws(new Error('process.exit(1)'));
+
+            expect(() =>
+                handleError({
+                    success: false,
+                    error: {
+                        code: 'MIGRATION_FAILED',
+                        message: 'Migration 0002_more.sql failed: no such table: c',
+                        details: {
+                            migration: '0002_more.sql',
+                            message: 'no such table: c',
+                            restorePoint: 'bookmark-123',
+                            appliedMigrations: ['0001_init.sql'],
+                        },
+                    },
+                })
+            ).to.throw('process.exit(1)');
+
+            expect(exitStub.calledWith(1)).to.be.true;
+            const output = consoleErrorStub.args.map(args => args.join(' ')).join('\n');
+            expect(output).to.include('0002_more.sql');
+            expect(output).to.include('no such table: c');
+            expect(output).to.include('0001_init.sql');
+            expect(output).to.include('bookmark-123');
+        });
     });
 });

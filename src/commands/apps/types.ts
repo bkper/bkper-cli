@@ -7,7 +7,9 @@ import type { components } from '../../platform/types.js';
 export type DeployResult = components['schemas']['DeployResult'];
 export type UndeployResult = components['schemas']['UndeployResult'];
 export type AppStatus = components['schemas']['AppStatus'];
+export type DeployDatabaseResult = components['schemas']['DeployDatabaseResult'];
 export type ErrorResponse = components['schemas']['ErrorResponse'];
+export type MigrationFailedResponse = components['schemas']['MigrationFailedResponse'];
 export type LogsResponse = components['schemas']['LogsResponse'];
 export type LogEntry = components['schemas']['LogEntry'];
 export type LogsMeta = components['schemas']['LogsMeta'];
@@ -66,7 +68,7 @@ export type Environment = 'preview' | 'production';
 export interface SourceDeploymentConfig {
     server: string; // TypeScript Worker entry point (.ts file)
     client?: string; // Vite/static client root
-    services?: string[]; // List of services (e.g., ['KV'])
+    services?: string[]; // List of services (e.g., ['KV', 'D1'])
     secrets?: string[]; // List of secret names (e.g., ['API_KEY'])
     compatibilityDate?: string; // camelCase in TS, maps from compatibility_date in YAML
 }

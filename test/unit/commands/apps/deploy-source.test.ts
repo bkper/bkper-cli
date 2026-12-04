@@ -1,4 +1,8 @@
 import { expect, getTestPaths } from '../../helpers/test-setup.js';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import sinon from 'sinon';
 
 const { __dirname } = getTestPaths(import.meta.url);
 
@@ -81,5 +85,110 @@ describe('CLI - apps deploy source paths', function () {
         });
 
         expect(metadata).to.be.undefined;
+    });
+
+    it('should bind the D1 database as DB alongside KV', function () {
+        const metadata = buildPlatformDeployMetadata({
+            server: 'server/src/index.ts',
+            services: ['KV', 'D1'],
+        });
+
+        expect(metadata).to.deep.equal({
+            bindings: {
+                kv_namespaces: [{ binding: 'KV' }],
+                d1_databases: [{ binding: 'DB' }],
+            },
+        });
+    });
+});
+
+describe('CLI - apps deploy D1 migrations', function () {
+    let deployModule: typeof import('../../../../src/commands/apps/deploy.js');
+    let projectRoot: string;
+
+    before(async function () {
+        deployModule = await import('../../../../src/commands/apps/deploy.js');
+    });
+
+    beforeEach(function () {
+        projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bkper-deploy-migrations-'));
+    });
+
+    afterEach(function () {
+        sinon.restore();
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    function writeMigration(name: string, sql: string): void {
+        const dir = path.join(projectRoot, 'migrations');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, name), sql);
+    }
+
+    it('should send the migrations field sorted by name when D1 is declared', function () {
+        writeMigration('0002_more.sql', 'CREATE TABLE b (id INTEGER);');
+        writeMigration('0001_init.sql', 'CREATE TABLE a (id INTEGER);');
+
+        const migrations = deployModule.readDeployMigrations(
+            { server: 'server/src/index.ts', services: ['D1'] },
+            projectRoot
+        );
+        const formData = deployModule.buildDeployFormData({
+            bundle: Buffer.from('export default {}'),
+            migrations,
+        });
+
+        expect(JSON.parse(String(formData.get('migrations')))).to.deep.equal([
+            { name: '0001_init.sql', sql: 'CREATE TABLE a (id INTEGER);' },
+            { name: '0002_more.sql', sql: 'CREATE TABLE b (id INTEGER);' },
+        ]);
+        expect(formData.get('bundle')).to.be.instanceOf(Blob);
+    });
+
+    it('should not send a migrations field when there are no migrations', function () {
+        const migrations = deployModule.readDeployMigrations(
+            { server: 'server/src/index.ts', services: ['D1'] },
+            projectRoot
+        );
+        const formData = deployModule.buildDeployFormData({
+            bundle: Buffer.from('export default {}'),
+            migrations,
+        });
+
+        expect(formData.has('migrations')).to.be.false;
+    });
+
+    it('should refuse migrations when D1 is not declared', function () {
+        writeMigration('0001_init.sql', 'CREATE TABLE a (id INTEGER);');
+
+        expect(() =>
+            deployModule.readDeployMigrations(
+                { server: 'server/src/index.ts', services: ['KV'] },
+                projectRoot
+            )
+        ).to.throw(/D1/);
+    });
+
+    it('should print applied migrations and the restore point', function () {
+        const log = sinon.stub(console, 'log');
+
+        deployModule.renderDeployDatabase({
+            appliedMigrations: ['0001_init.sql', '0002_more.sql'],
+            restorePoint: 'bookmark-123',
+        });
+
+        const output = log.args.map(args => args.join(' ')).join('\n');
+        expect(output).to.include('0001_init.sql');
+        expect(output).to.include('0002_more.sql');
+        expect(output).to.include('bookmark-123');
+    });
+
+    it('should print when no migrations were pending', function () {
+        const log = sinon.stub(console, 'log');
+
+        deployModule.renderDeployDatabase({ appliedMigrations: [] });
+
+        const output = log.args.map(args => args.join(' ')).join('\n');
+        expect(output).to.include('No pending migrations');
     });
 });
