@@ -2,7 +2,12 @@ import { App } from 'bkper-js';
 import fs from 'fs';
 import * as YAML from 'yaml';
 import { getErrorMessage } from '../../auth/auth-errors.js';
-import type { ErrorResponse, MigrationFailedResponse, SourceDeploymentConfig } from './types.js';
+import type {
+    Environment,
+    ErrorResponse,
+    MigrationFailedResponse,
+    SourceDeploymentConfig,
+} from './types.js';
 
 // =============================================================================
 // App Config Loading
@@ -116,9 +121,18 @@ export function createConfiguredApp(): App {
 // =============================================================================
 
 /**
- * Handles error response from Platform API
+ * The command that restores an app database to a bookmark; db commands target preview by default.
  */
-export function handleError(error: ErrorResponse | unknown): never {
+export function databaseRestoreCommand(bookmark: string, env: Environment): string {
+    return `bkper app db restore --bookmark ${bookmark}${env === 'production' ? ' --production' : ''}`;
+}
+
+/**
+ * Handles error response from Platform API
+ *
+ * @param env - The environment the request targeted, when known
+ */
+export function handleError(error: ErrorResponse | unknown, env?: Environment): never {
     if (isMigrationFailedResponse(error)) {
         const { migration, message, appliedMigrations, restorePoint } = error.error.details;
         console.error(`Error: Migration ${migration} failed: ${message}`);
@@ -129,6 +143,11 @@ export function handleError(error: ErrorResponse | unknown): never {
         );
         if (restorePoint) {
             console.error(`  Restore point: ${restorePoint}`);
+            if (env) {
+                console.error(
+                    `  To restore the database: ${databaseRestoreCommand(restorePoint, env)}`
+                );
+            }
         }
         console.error('  The new code was not deployed; the previous code keeps running.');
     } else {

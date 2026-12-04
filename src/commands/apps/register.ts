@@ -18,6 +18,10 @@ import {
     secretsPut,
     secretsList,
     secretsDelete,
+    queryAppDatabase,
+    exportAppDatabase,
+    restoreAppDatabase,
+    wantsJsonOutput,
     dev,
     build,
     installApp,
@@ -250,6 +254,60 @@ export function registerAppCommands(program: Command): void {
                 'deleting secret',
                 async () => {
                     await secretsDelete(name, options);
+                },
+                { skipSetup: true }
+            )()
+        );
+
+    // Database subcommands
+    const dbCommand = appCommand
+        .command('db')
+        .description("Query, export and restore the app's database (preview by default)");
+
+    dbCommand
+        .command('query [sql]')
+        .description('Run SQL on the app database (or pipe it via stdin); production is read-only')
+        .option('--production', 'Use the production database (reads only)')
+        .action((sql: string | undefined, options, command: Command) =>
+            withAction(
+                'querying app database',
+                async () => {
+                    await queryAppDatabase(sql, {
+                        production: options.production,
+                        json: wantsJsonOutput(command),
+                    });
+                },
+                { skipSetup: true }
+            )()
+        );
+
+    dbCommand
+        .command('export')
+        .description('Download a SQL dump of the app database')
+        .option('--production', 'Use the production database')
+        .option('-o, --output <path>', 'File to write (default: <appId>-<env>-<timestamp>.sql)')
+        .action(options =>
+            withAction(
+                'exporting app database',
+                async () => {
+                    await exportAppDatabase(options);
+                },
+                { skipSetup: true }
+            )()
+        );
+
+    dbCommand
+        .command('restore')
+        .description('Restore the app database in place to a point in time, and print its undo')
+        .option('--to <timestamp>', 'ISO 8601 time to restore to')
+        .option('--bookmark <bookmark>', 'Bookmark to restore to')
+        .option('--production', 'Use the production database')
+        .option('--force', 'Skip the confirmation prompt')
+        .action(options =>
+            withAction(
+                'restoring app database',
+                async () => {
+                    await restoreAppDatabase(options);
                 },
                 { skipSetup: true }
             )()

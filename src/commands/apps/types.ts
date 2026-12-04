@@ -14,6 +14,10 @@ export type LogsResponse = components['schemas']['LogsResponse'];
 export type LogEntry = components['schemas']['LogEntry'];
 export type LogsMeta = components['schemas']['LogsMeta'];
 export type LogLevel = components['schemas']['LogLevel'];
+export type DatabaseQueryResult = components['schemas']['DatabaseQueryResult'];
+export type DatabaseExportResult = components['schemas']['DatabaseExportResult'];
+export type DatabaseRestoreBody = components['schemas']['DatabaseRestoreBody'];
+export type DatabaseRestoreResult = components['schemas']['DatabaseRestoreResult'];
 
 // =============================================================================
 // Command Options
@@ -41,6 +45,24 @@ export interface LogsOptions {
 }
 
 export type LogsOutputMode = 'pretty' | 'json';
+
+export interface DbOptions {
+    production?: boolean;
+}
+
+export interface DbQueryOptions extends DbOptions {
+    json?: boolean;
+}
+
+export interface DbExportOptions extends DbOptions {
+    output?: string;
+}
+
+export interface DbRestoreOptions extends DbOptions {
+    to?: string;
+    bookmark?: string;
+    force?: boolean;
+}
 
 // =============================================================================
 // Result Types

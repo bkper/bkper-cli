@@ -286,9 +286,14 @@ bkper app sync
 bkper app deploy
 bkper app logs --last 50
 bkper app logs my-app --level error
+bkper app db query "SELECT * FROM notes LIMIT 10"
+bkper app db export
+bkper app db restore --to 2026-01-27T12:00:00Z
 ```
 
 `bkper app logs` reads recent app logs kept for 15 days. Run it inside an app directory, or pass an app id like `bkper app logs my-app`. Use `--level warn` or `--level error` to focus on requests with warnings or errors. The default output is human-readable, and JSON is available with `--json`.
+
+`bkper app db` queries, exports, and restores the SQL database of apps that declare `D1`. It uses the preview database unless you pass `--production`, where `query` only reads. `restore` overwrites the database in place, so it asks for confirmation and prints the command that undoes it.
 
 → [Full App Management reference](https://github.com/bkper/bkper-cli/blob/main/skill/references/cli/app-management.md)
 

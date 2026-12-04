@@ -4,6 +4,10 @@
 
 export type {
     DeployOptions,
+    DbExportOptions,
+    DbOptions,
+    DbQueryOptions,
+    DbRestoreOptions,
     DeployResult,
     Environment,
     HandlerType,
@@ -76,6 +80,16 @@ export {
 
 // Secrets
 export { secretsDelete, secretsList, secretsPut } from './secrets.js';
+
+// Database
+export {
+    exportAppDatabase,
+    queryAppDatabase,
+    renderQueryResult,
+    restoreAppDatabase,
+    wantsJsonOutput,
+} from './db.js';
+export type { DbDependencies } from './db.js';
 
 // Install/Uninstall
 export { installApp } from './install.js';

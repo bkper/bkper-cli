@@ -72,4 +72,25 @@ describe('CLI - app command registration', function () {
         ]);
         expect(optionLongNames(request)).to.deep.equal(['--method', '--data', '--preview']);
     });
+
+    it('should register app db commands that target preview unless --production is given', function () {
+        const program = new Command();
+        registerAppCommands(program);
+
+        const db = findCommand(findCommand(program, 'app'), 'db');
+        const query = findCommand(db, 'query');
+        const exportCommand = findCommand(db, 'export');
+        const restore = findCommand(db, 'restore');
+
+        expect(query.registeredArguments.map(argument => argument.name())).to.deep.equal(['sql']);
+        expect(query.registeredArguments[0]?.required).to.equal(false);
+        expect(optionLongNames(query)).to.deep.equal(['--production']);
+        expect(optionLongNames(exportCommand)).to.deep.equal(['--production', '--output']);
+        expect(optionLongNames(restore)).to.deep.equal([
+            '--to',
+            '--bookmark',
+            '--production',
+            '--force',
+        ]);
+    });
 });

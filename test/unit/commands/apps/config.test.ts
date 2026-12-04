@@ -177,5 +177,32 @@ describe('CLI - apps config functions', function () {
             expect(output).to.include('0001_init.sql');
             expect(output).to.include('bookmark-123');
         });
+
+        it('should print the command that restores the database of the deployed environment', function () {
+            const consoleErrorStub = sinon.stub(console, 'error');
+            sinon.stub(process, 'exit').throws(new Error('process.exit(1)'));
+            const failure = {
+                success: false,
+                error: {
+                    code: 'MIGRATION_FAILED',
+                    message: 'Migration 0002_more.sql failed: no such table: c',
+                    details: {
+                        migration: '0002_more.sql',
+                        message: 'no such table: c',
+                        restorePoint: 'bookmark-123',
+                        appliedMigrations: ['0001_init.sql'],
+                    },
+                },
+            };
+            const printed = () => consoleErrorStub.args.map(args => args.join(' ')).join('\n');
+
+            expect(() => handleError(failure, 'production')).to.throw('process.exit(1)');
+            expect(printed()).to.include('bkper app db restore --bookmark bookmark-123 --production');
+
+            consoleErrorStub.resetHistory();
+            expect(() => handleError(failure, 'preview')).to.throw('process.exit(1)');
+            expect(printed()).to.include('bkper app db restore --bookmark bookmark-123');
+            expect(printed()).to.not.include('--production');
+        });
     });
 });
