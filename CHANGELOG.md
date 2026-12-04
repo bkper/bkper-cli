@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.9.1] - 2026-12-04
+
+-   **App Development**
+    -   When a migration fails, `bkper app deploy` says to fix it and deploy again, and no longer prints a restore command: restoring discards every write since, and the failed migration was already rolled back. The restore point shows only when earlier migrations of the deploy were kept
+    -   Updated the app checks guidance: no `await` in loops, a bundle budget for the first screen, and a static shell in `index.html`
+
 ## [5.9.0] - 2026-12-04
 
 -   **App Development**
