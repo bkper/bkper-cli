@@ -187,14 +187,14 @@ The deploy prints what it applied and the restore point:
   Restore point: <bookmark>
 ```
 
-When a migration fails, it is rolled back completely, the new code is not deployed, and the previous code keeps running. Migrations applied before it in the same deploy stay applied; being additive, they work with the live code. Fix the migration and deploy again.
+When a migration fails, it is rolled back completely, the new code is not deployed, and the previous code keeps running. Migrations applied before it in the same deploy are kept; being additive, they work with the live code. Fix the migration and deploy again. To change a kept migration, add a new one.
 
 ```txt
 Error: Migration 0003_create_approvals.sql failed: <message>
-  Applied before the failure: 0002_add_notes_due_date.sql
+  It was rolled back. The new code was not deployed; the previous code keeps running.
+  Kept from this deploy: 0002_add_notes_due_date.sql
   Restore point: <bookmark>
-  To restore the database: bkper app db restore --bookmark <bookmark> --production
-  The new code was not deployed; the previous code keeps running.
+  Fix the migration and deploy again.
 ```
 
 > **Caution: Restoring rewinds data too**

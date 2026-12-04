@@ -217,10 +217,12 @@ bkper app build
 - **Formatting** — oxfmt; fix with `npm run format`.
 - **Lint and types** — oxlint with the Cloudflare and Effect strict presets, type-checked on tsrs, warnings denied (`oxlint.config.ts`).
 - **Module boundaries** — per-folder import and global rules in `oxlint.config.ts`, such as client and server never importing each other.
+- **No `await` in loops** — batch requests or run them in parallel instead of awaiting one after another.
 - **Test presence** — each component, Query, and API handler group has a test beside it.
 - **Tests** — Vitest in every workspace, including the OpenAPI contract snapshot. Tests sit beside the code they test and never touch live Books.
 - **Client build** — the production build.
-- **UI baseline** — Web Awesome, Bkper design tokens, and the theme script.
+- **Bundle budget** — the JavaScript the first screen loads stays under its compressed size budget; load later screens lazily instead of raising it.
+- **UI baseline** — Web Awesome, Bkper design tokens, the theme script, and a static shell of the first screen in `index.html`.
 - **Generated files** — `env.d.ts` and `.dev.vars.example` match `bkper.yaml`.
 - **Agent guidance** — `AGENTS.md` keeps its guidance markers, and the Web Awesome agent skills are synced.
 
