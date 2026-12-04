@@ -95,7 +95,7 @@ Without the platform, creating a Bkper app with a UI, event handling, and authen
 | **Local dev webhooks**   | Install ngrok or similar, manually configure tunnel URL                                          | `bkper app dev` starts tunnel automatically     |
 | **Secrets**              | Set up a secrets manager, configure access                                                       | `bkper app secrets put`                         |
 | **KV storage**           | Deploy Redis/Memcached, manage connections                                                       | Declare `KV` in `bkper.yaml`                    |
-| **SQL database**         | Provision a database, run migrations, manage backups                                             | Declare `D1` in `bkper.yaml`                    |
+| **SQL database**         | Provision a database, run migrations, manage backups                                             | Declare `DB` in `bkper.yaml`                    |
 | **Preview environments** | Build a staging pipeline                                                                         | `bkper app deploy --preview`                    |
 | **Shared app source**    | Operate a separate private Git host                                                              | Managed source for app developers and agents    |
 | **AI models**            | Open provider accounts, manage API keys, pay separate bills                                      | AI gateway with the included Bkper AI allowance |

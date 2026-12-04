@@ -175,8 +175,19 @@ For apps deployed to the [Bkper Platform](https://bkper.com/docs/platform/apps/o
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `deployment.server`             | TypeScript entry point for the single server Worker. It serves `/api/*`, `/events`, and static assets.                 |
 | `deployment.client`             | Optional Vite/static client root. Built assets are deployed with the same Worker.                                      |
-| `deployment.services`           | Platform services to provision: `KV` (key-value storage, bound as `env.KV`) and `D1` (SQL database, bound as `env.DB`). Durable Objects are not supported in app Workers. |
+| `deployment.services`           | Platform services to provision. See [Services](#services).                                                             |
 | `deployment.secrets`            | Secret names used by the app. Managed via `bkper app secrets`.                                                         |
 | `deployment.compatibility_date` | [Cloudflare Workers compatibility date](https://developers.cloudflare.com/workers/configuration/compatibility-dates/). |
 
 See [Building & Deploying](https://bkper.com/docs/platform/apps/deploying.md) for the full deployment workflow.
+
+### Services
+
+Each service is named for what it does and bound under that same name. Its type in `env.d.ts` names the Cloudflare product behind it:
+
+| Service | Binding  | Type          | Cloudflare product                                        |
+| ------- | -------- | ------------- | --------------------------------------------------------- |
+| `KV`    | `env.KV` | `KVNamespace` | [Workers KV](https://developers.cloudflare.com/kv/)        |
+| `DB`    | `env.DB` | `D1Database`  | [D1](https://developers.cloudflare.com/d1/), a SQL database |
+
+Durable Objects are not supported in app Workers.

@@ -239,7 +239,7 @@ The Agent opens in the panel, in a new session, with the prompt in its message b
 
 Other Bkper pages that show the Agent take the same parameters, such as the Books list (`https://bkper.app/books?app=bkper-agent&q=…`). Navigating to them loads the page as a normal navigation, which closes the panel and opens the Agent there.
 
-In a `NEW_TAB` App, or wherever `navigate` is not supported, use the same URL as a plain link. It opens the Agent with the prompt in a new tab. Learn more about [prompt links](https://bkper.com/docs/ai/bkper-agent/prompt-links.md).
+In a `NEW_TAB` App, or wherever `navigate` is not supported, use the same URL as a plain link. It opens the Agent with the prompt in a new tab. Learn more about [prompt links](https://bkper.com/docs/ai/bkper-agent.md#prompt-links).
 
 #### Showing the Book
 

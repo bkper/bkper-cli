@@ -101,7 +101,7 @@ See the [Cloudflare KV documentation](https://developers.cloudflare.com/kv/) for
 
 ## SQL database
 
-Apps that declare `D1` in `deployment.services` get a SQL database bound as `DB`, on the `WorkerEnv` service like KV. It is a [Cloudflare D1](https://developers.cloudflare.com/d1/) database, which speaks SQLite.
+Apps that declare `DB` in `deployment.services` get a SQL database bound as `DB`, on the `WorkerEnv` service like KV. It is a [Cloudflare D1](https://developers.cloudflare.com/d1/) database, which speaks SQLite.
 
 ```ts
 const env = yield* WorkerEnv;
@@ -139,7 +139,7 @@ my-app/
 - **Foreign keys** — D1 enforces them. Start a migration that rebuilds a table with `PRAGMA defer_foreign_keys = true;`.
 - **Additive changes** — Old code keeps running while a deploy migrates the database. See [Database migrations](https://bkper.com/docs/platform/apps/deploying.md#database-migrations) for the rule and how deploys apply migrations.
 
-SQL files in `migrations/` without `D1` declared make `bkper app deploy` stop with an error.
+SQL files in `migrations/` without `DB` declared make `bkper app deploy` stop with an error.
 
 ### Enforcing rules
 

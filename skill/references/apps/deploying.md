@@ -159,12 +159,12 @@ KV storage is separate between production and preview environments.
 
 ### SQL database
 
-Declare D1 in `bkper.yaml`:
+Declare `DB` in `bkper.yaml`:
 
 ```yaml
 deployment:
     services:
-        - D1
+        - DB
 ```
 
 The platform creates one database per environment at its first deploy, and the app reads it as `env.DB` from the `WorkerEnv` service. See [SQL database](https://bkper.com/docs/platform/apps/development.md#sql-database) for the schema, local development, and writing rules.
@@ -174,7 +174,7 @@ The platform creates one database per environment at its first deploy, and the a
 
 ## Database migrations
 
-When the app declares `D1`, `bkper app deploy` sends the files in `migrations/`. The platform applies the pending ones before the new code goes live:
+When the app declares `DB`, `bkper app deploy` sends the files in `migrations/`. The platform applies the pending ones before the new code goes live:
 
 1. Takes a restore point of the database, when any migration is pending.
 2. Applies each pending migration in name order, stopping at the first failure.
