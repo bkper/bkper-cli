@@ -6,6 +6,21 @@ After implementation, review the changed code against these guidelines before co
 
 An app's own `AGENTS.md` and code define its stack and architecture; follow them when changing the app. Moving an app to the current template standard is a deliberate change, done when requested.
 
+## Performance
+
+Performance is a requirement. Build every screen and action to be fast from the start, and treat a slow one as a defect.
+
+Before writing code, find where the time will go: requests, data size, computation, and what blocks the first render. Then use what fits:
+
+- **First render.** Paint the app's shell from the HTML itself, before any script runs, then fill it in. Keep the code for the first screen small and load the rest when it's needed.
+- **Fewer requests.** One balances report, not one request per Account. `batch` operations, not one request per Transaction. A precise query with large pages (up to 1,000 transactions), not many small ones. Never one request per item in a loop.
+- **In parallel.** Start independent work together, not one after another, and start loading data as early as possible.
+- **Reuse.** Load each piece of data once and keep it while it's valid. Cache outside data in KV with an expiry.
+- **Precompute.** Calculate heavy results ahead of time, such as when the data changes, rather than each time someone opens the app.
+- **Respond at once.** Every action shows feedback immediately and keeps the interface usable while the work finishes.
+
+Measure on a Book of realistic size and on a phone-class device and network, not only on an empty test Book.
+
 ## Bkper behavior
 
 Always:
@@ -14,6 +29,19 @@ Always:
 - Keep calculations deterministic and cover financial behavior with focused unit tests.
 - Use canonical Bkper SDK and API types instead of recreating Bkper data structures.
 - Add meaning with properties before introducing new structural complexity.
+
+## App data
+
+Keep each piece of data in the first place that fits:
+
+1. **The Book.** Movements are Transactions. Settings and meaning are properties of the Book, Accounts, Groups, or Transactions: people see and edit them in Bkper, and they follow the Book's sharing.
+2. **The URL.** What a person would reload or share, such as the selected item. See [Client state](#client-state).
+3. **KV** for technical state with no place in a Book, such as caches of outside data or deduplication. Key it with the Book ID and check access to that Book before using it.
+4. **The `DB` service** only when the app must query many records or keep a rule across several writes.
+
+Credentials for outside services are [secrets](https://bkper.com/docs/platform/apps/deploying.md#setting-secrets), never app data.
+
+Declaring KV or `DB` is a deliberate change, made when the app needs it.
 
 ## User interface
 
@@ -27,12 +55,6 @@ Always:
 - Keep interactions accessible and provide clear loading, empty, and error states.
 
 Apps opened from a Book context menu should feel like part of the Book. Keep their layout focused, make them work in the configured sidebar or expanded width, and preserve context when the Book URL changes.
-
-## Startup
-
-Always render the app shell or a meaningful loading state before waiting for authentication, API calls, or other initialization. Start asynchronous work after the first render and update the interface as results arrive.
-
-Prefer loading only the client code and Web Awesome components needed for the initial experience.
 
 ## API contracts
 
@@ -77,7 +99,7 @@ Keep the security boundary simple and explicit:
 - Validate untrusted requests, events, and browser messages at their boundaries.
 - Keep application secrets and privileged credentials out of client bundles.
 - Access only the Book data needed for the operation.
-- Make event handling safe to retry and prevent event loops.
+- Make event handling safe to retry, such as with [remote ids](https://bkper.com/docs/platform/apps/event-handlers.md#handling-an-event-more-than-once), and prevent event loops.
 
 See [App Security](https://bkper.com/docs/platform/apps/security.md) and [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md) for implementation details.
 
@@ -89,6 +111,7 @@ After implementation:
 2. Run the app's deterministic checks, including unit tests, type checking, and production builds.
 3. Confirm the API contract snapshot is current when the API changed.
 4. Verify user interfaces in their intended Book context, including first rendering, loading, errors, theme, configured width, and phone width.
+5. Measure the first render and the slowest action on a realistic Book.
 
 App reviews should report concrete findings with file locations and suggested fixes. If no issues are found, a short confirmation is enough.
 

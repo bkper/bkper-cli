@@ -44,11 +44,15 @@ apiVersion: v5
 events:
     - TRANSACTION_CHECKED
 
+propertiesSchema:
+    book:
+        keys:
+            - draft_percentage
+
 deployment:
     server: server/src/index.ts
     client: client
-    services:
-        - KV
+    services: []
     secrets: []
     compatibility_date: '2026-01-28'
 ```

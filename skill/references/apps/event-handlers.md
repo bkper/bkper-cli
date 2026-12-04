@@ -82,6 +82,21 @@ if (Schema.is(OwnAgent)(event.agent)) {
 
 This pattern is essential for any handler that writes back to the same book.
 
+## Handling an event more than once
+
+Your handler can get the same event again, such as when a person replays it. Make each change safe to repeat.
+
+When the handler creates a transaction, give it a remote id built from what triggered it. Bkper keeps one transaction per remote id in a Book: creating it again returns the existing transaction, until that one is trashed. The template's `BkperApi` connector adds the id `<app id>-<checked transaction id>` to each draft:
+
+```ts
+new Transaction(book, { draft: true })
+    // date, amount, description, from, to
+    .addRemoteId(transaction.remoteId)
+    .create();
+```
+
+Use letters, digits, and `-` in remote ids: Bkper removes `:`.
+
 ## Authentication
 
 Platform-hosted event handlers use the same server-side Bkper API pattern as `/api/*` routes. In the template, the `BkperApi` connector does it for both:

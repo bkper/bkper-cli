@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+-   **App Development**
+    -   Apps can declare a SQL database with `services: [DB]` in `bkper.yaml`, bound as `env.DB` (Cloudflare D1). Each environment gets its own database, with its schema in `migrations/*.sql`
+    -   `bkper app dev` runs a local database and applies pending migrations at start
+    -   `bkper app deploy` sends the migrations, and the platform applies pending ones before the new code goes live. It prints the applied migrations and a restore point. If a migration fails, its changes are rolled back, the new code is not deployed, and the previous code keeps running
+    -   `bkper app db query`, `export` and `restore` work with the deployed database, preview by default or with `--production`. A production query only reads. `restore` asks for confirmation and prints the command that undoes it
+    -   `bkper app init` keeps the template's formatting in `bkper.yaml`, `package.json` and `package-lock.json`, so a new app's first `npm run check` passes
+    -   Updated the app guidance for the Effect template: where app data belongs, performance, and handling an event more than once with remote ids
+
 ## [5.8.7] - 2026-11-30
 
 -   **Agent Experience**

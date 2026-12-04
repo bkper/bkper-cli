@@ -32,11 +32,11 @@ This tutorial walks you through building and deploying a Bkper app from scratch.
 
 4. **Trigger an event**
 
-    Go to any Bkper book and check a transaction. The event handler creates a 20% draft using the original from and to Accounts. It does not affect balances unless posted. See [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md) for the full event model.
+    Go to any Bkper book and check a transaction. The event handler creates a 20% draft using the original from and to Accounts. It does not affect balances unless posted. To use another percentage, set the Book property `draft_percentage`, such as `12.5`. See [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md) for the full event model.
 
 5. **Make a change**
 
-    Change the draft's percentage in `server/src/services/TransactionDrafts.ts`, or which events it answers in `server/src/events/TransactionChecked.ts`, and save. The Worker reloads automatically. Check another transaction to see your change, then update the tests beside those files.
+    Change how the draft is built in `server/src/services/TransactionDrafts.ts`, or which events it answers in `server/src/events/TransactionChecked.ts`, and save. The Worker reloads automatically. Check another transaction to see your change, then update the tests beside those files.
 
 6. **Customize your listing**
 

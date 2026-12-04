@@ -85,6 +85,8 @@ During development, these variables are available on the `WorkerEnv` service, as
 
 ## KV storage
 
+Declare `KV` for technical state with no place in a Book, such as caches of outside data. Settings belong in Book properties. See [App data](https://bkper.com/docs/platform/apps/quality.md#app-data).
+
 KV data persists locally in the `.mf/kv/` directory during development. This means your data survives restarts — useful for testing caching and state patterns.
 
 ```ts
@@ -100,6 +102,8 @@ yield* Effect.promise(() => env.KV.put('my-key', 'value', { expirationTtl: 3600 
 See the [Cloudflare KV documentation](https://developers.cloudflare.com/kv/) for more usage patterns.
 
 ## SQL database
+
+Declare `DB` only when the app must query many records or keep a rule across several writes. See [App data](https://bkper.com/docs/platform/apps/quality.md#app-data).
 
 Apps that declare `DB` in `deployment.services` get a SQL database bound as `DB`, on the `WorkerEnv` service like KV. It is a [Cloudflare D1](https://developers.cloudflare.com/d1/) database, which speaks SQLite.
 
