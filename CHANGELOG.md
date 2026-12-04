@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.9.2] - 2026-12-04
+
+-   **Agent Experience**
+    -   Updated Pi to 1.8.0
+    -   With `bkper agent --session <path>`, `/new`, `/fork` and `/clone` now save the new session in the default session folder, not next to the opened file
+
 ## [5.9.1] - 2026-12-04
 
 -   **App Development**
