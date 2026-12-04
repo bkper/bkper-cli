@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-04
+
 -   **App Development**
     -   Apps can declare a SQL database with `services: [DB]` in `bkper.yaml`, bound as `env.DB` (Cloudflare D1). Each environment gets its own database, with its schema in `migrations/*.sql`
     -   `bkper app dev` runs a local database and applies pending migrations at start
