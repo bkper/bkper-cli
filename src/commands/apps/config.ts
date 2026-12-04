@@ -124,32 +124,29 @@ export function createConfiguredApp(): App {
  * The command that restores an app database to a bookmark; db commands target preview by default.
  */
 export function databaseRestoreCommand(bookmark: string, env: Environment): string {
-    return `bkper app db restore --bookmark ${bookmark}${env === 'production' ? ' --production' : ''}`;
+    return `bkper app db restore --bookmark ${bookmark}${
+        env === 'production' ? ' --production' : ''
+    }`;
 }
 
 /**
  * Handles error response from Platform API
- *
- * @param env - The environment the request targeted, when known
  */
-export function handleError(error: ErrorResponse | unknown, env?: Environment): never {
+export function handleError(error: ErrorResponse | unknown): never {
     if (isMigrationFailedResponse(error)) {
+        // No restore command: restoring discards live writes and is rarely the fix.
         const { migration, message, appliedMigrations, restorePoint } = error.error.details;
         console.error(`Error: Migration ${migration} failed: ${message}`);
         console.error(
-            `  Applied before the failure: ${
-                appliedMigrations.length > 0 ? appliedMigrations.join(', ') : 'none'
-            }`
+            '  It was rolled back. The new code was not deployed; the previous code keeps running.'
         );
-        if (restorePoint) {
-            console.error(`  Restore point: ${restorePoint}`);
-            if (env) {
-                console.error(
-                    `  To restore the database: ${databaseRestoreCommand(restorePoint, env)}`
-                );
+        if (appliedMigrations.length > 0) {
+            console.error(`  Kept from this deploy: ${appliedMigrations.join(', ')}`);
+            if (restorePoint) {
+                console.error(`  Restore point: ${restorePoint}`);
             }
         }
-        console.error('  The new code was not deployed; the previous code keeps running.');
+        console.error('  Fix the migration and deploy again.');
     } else {
         console.error(`Error: ${getErrorMessage(error)}`);
     }

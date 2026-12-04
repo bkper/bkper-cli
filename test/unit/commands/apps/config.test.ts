@@ -150,38 +150,8 @@ describe('CLI - apps config functions', function () {
             expect(consoleErrorStub.calledWith('Error: Invalid or expired token')).to.be.true;
         });
 
-        it('should print the failed migration, applied migrations and restore point, then exit 1', function () {
-            const consoleErrorStub = sinon.stub(console, 'error');
-            const exitStub = sinon.stub(process, 'exit').throws(new Error('process.exit(1)'));
-
-            expect(() =>
-                handleError({
-                    success: false,
-                    error: {
-                        code: 'MIGRATION_FAILED',
-                        message: 'Migration 0002_more.sql failed: no such table: c',
-                        details: {
-                            migration: '0002_more.sql',
-                            message: 'no such table: c',
-                            restorePoint: 'bookmark-123',
-                            appliedMigrations: ['0001_init.sql'],
-                        },
-                    },
-                })
-            ).to.throw('process.exit(1)');
-
-            expect(exitStub.calledWith(1)).to.be.true;
-            const output = consoleErrorStub.args.map(args => args.join(' ')).join('\n');
-            expect(output).to.include('0002_more.sql');
-            expect(output).to.include('no such table: c');
-            expect(output).to.include('0001_init.sql');
-            expect(output).to.include('bookmark-123');
-        });
-
-        it('should print the command that restores the database of the deployed environment', function () {
-            const consoleErrorStub = sinon.stub(console, 'error');
-            sinon.stub(process, 'exit').throws(new Error('process.exit(1)'));
-            const failure = {
+        function migrationFailure(appliedMigrations: string[]) {
+            return {
                 success: false,
                 error: {
                     code: 'MIGRATION_FAILED',
@@ -190,19 +160,45 @@ describe('CLI - apps config functions', function () {
                         migration: '0002_more.sql',
                         message: 'no such table: c',
                         restorePoint: 'bookmark-123',
-                        appliedMigrations: ['0001_init.sql'],
+                        appliedMigrations,
                     },
                 },
             };
-            const printed = () => consoleErrorStub.args.map(args => args.join(' ')).join('\n');
+        }
 
-            expect(() => handleError(failure, 'production')).to.throw('process.exit(1)');
-            expect(printed()).to.include('bkper app db restore --bookmark bookmark-123 --production');
+        function printedFailure(appliedMigrations: string[]): string {
+            const consoleErrorStub = sinon.stub(console, 'error');
+            const exitStub = sinon.stub(process, 'exit').throws(new Error('process.exit(1)'));
 
-            consoleErrorStub.resetHistory();
-            expect(() => handleError(failure, 'preview')).to.throw('process.exit(1)');
-            expect(printed()).to.include('bkper app db restore --bookmark bookmark-123');
-            expect(printed()).to.not.include('--production');
+            expect(() => handleError(migrationFailure(appliedMigrations))).to.throw(
+                'process.exit(1)'
+            );
+
+            expect(exitStub.calledWith(1)).to.be.true;
+            return consoleErrorStub.args.map(args => args.join(' ')).join('\n');
+        }
+
+        it('should print the failed migration and tell to fix it and deploy again', function () {
+            const output = printedFailure([]);
+
+            expect(output).to.include('0002_more.sql');
+            expect(output).to.include('no such table: c');
+            expect(output).to.include('Fix the migration and deploy again');
+        });
+
+        it('should not print a restore point when no migration was kept', function () {
+            expect(printedFailure([])).to.not.include('bookmark-123');
+        });
+
+        it('should print the kept migrations and the restore point', function () {
+            const output = printedFailure(['0001_init.sql']);
+
+            expect(output).to.include('Kept from this deploy: 0001_init.sql');
+            expect(output).to.include('Restore point: bookmark-123');
+        });
+
+        it('should never print a restore command', function () {
+            expect(printedFailure(['0001_init.sql'])).to.not.include('bkper app db restore');
         });
     });
 });

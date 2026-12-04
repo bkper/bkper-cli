@@ -185,7 +185,7 @@ export async function deployApp(options: DeployOptions = {}): Promise<void> {
     });
 
     if (error) {
-        handleError(error, env);
+        handleError(error);
     }
 
     if (!data) {
