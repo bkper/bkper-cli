@@ -7,7 +7,10 @@ import {
     reloadWorker,
     updateWorkerCode,
     stopWorkerServer,
+    applyLocalD1Migrations,
 } from '../../dev/miniflare.js';
+import { D1MigrationError } from '../../dev/d1-migrations.js';
+import { readMigrations } from './migrations.js';
 import { watchWorker, type WatchHandle } from '../../dev/esbuild.js';
 import { ensureTypesUpToDate, loadDevVars } from '../../dev/types.js';
 import { createLogger, logDevServerBanner } from '../../dev/logger.js';
@@ -90,6 +93,28 @@ export async function dev(options: DevOptions = {}): Promise<void> {
         sharedLogger.success('Shared package built');
     } else {
         sharedLogger.info('No shared package found');
+    }
+
+    const hasD1 = deployConfig.services?.includes('D1') === true;
+    if (hasD1) {
+        const migrations = readMigrations(process.cwd());
+        if (migrations.length > 0) {
+            serverLogger.info('Applying database migrations...');
+            try {
+                const applied = await applyLocalD1Migrations(migrations);
+                if (applied.length > 0) {
+                    serverLogger.success(`Applied migrations: ${applied.join(', ')}`);
+                } else {
+                    serverLogger.info('No pending migrations');
+                }
+            } catch (err) {
+                if (err instanceof D1MigrationError && err.appliedMigrations.length > 0) {
+                    serverLogger.success(`Applied migrations: ${err.appliedMigrations.join(', ')}`);
+                }
+                serverLogger.error(err instanceof Error ? err.message : String(err));
+                process.exit(1);
+            }
+        }
     }
 
     const devVars = loadDevVars(process.cwd(), deployConfig.secrets || []);
@@ -250,6 +275,7 @@ export async function dev(options: DevOptions = {}): Promise<void> {
     mf = await createWorkerServer(deployConfig.server, {
         port: serverPort,
         kvNamespaces: deployConfig.services?.includes('KV') ? ['KV'] : [],
+        d1Databases: hasD1 ? ['DB'] : [],
         vars: devVars,
         compatibilityDate: deployConfig.compatibilityDate,
         persist: true,

@@ -1,6 +1,8 @@
 import type { Miniflare, Log } from 'miniflare';
 import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
+import type { Migration } from '../commands/apps/migrations.js';
+import { applyD1Migrations } from './d1-migrations.js';
 import { buildWorker } from './esbuild.js';
 import type { LocalAssetsService } from './local-assets.js';
 import type { LocalOutboundService } from './local-outbound.js';
@@ -8,10 +10,12 @@ import type { LocalOutboundService } from './local-outbound.js';
 export interface WorkerServerOptions {
     port: number;
     kvNamespaces?: string[];
+    d1Databases?: string[];
     vars?: Record<string, string>;
     compatibilityDate?: string;
     persist?: boolean;
     persistPath?: string;
+    d1PersistPath?: string;
     assetsService?: LocalAssetsService;
     outboundService?: LocalOutboundService;
     clientOrigin?: string;
@@ -29,6 +33,8 @@ interface BaseConfig {
     liveReload: boolean;
     kvNamespaces?: Record<string, string>;
     kvPersist?: string;
+    d1Databases?: Record<string, string>;
+    d1Persist?: string;
     bindings?: Record<string, string>;
     serviceBindings?: Record<string, LocalAssetsService>;
     outboundService?: LocalOutboundService;
@@ -46,6 +52,15 @@ interface WorkerModule {
     type: 'ESModule';
     path: string;
     contents: string;
+}
+
+const DEFAULT_D1_PERSIST_PATH = './.mf/d1';
+
+function localResourceIds(bindingNames: string[] | undefined): Record<string, string> | undefined {
+    return bindingNames?.reduce(
+        (acc, name) => ({ ...acc, [name]: `${name.toLowerCase()}-local` }),
+        {} as Record<string, string>
+    );
 }
 
 const APP_WORKER_MODULE_PATH = 'app-worker.js';
@@ -236,13 +251,17 @@ export async function createWorkerServer(
 
         // KV namespaces - convert array to object format
         // ["KV"] -> { KV: "kv-local" }
-        kvNamespaces: options.kvNamespaces?.reduce(
-            (acc, ns) => ({ ...acc, [ns]: `${ns.toLowerCase()}-local` }),
-            {} as Record<string, string>
-        ),
+        kvNamespaces: localResourceIds(options.kvNamespaces),
 
         // Persist KV data across restarts
         kvPersist: options.persist !== false ? options.persistPath ?? './.mf/kv' : undefined,
+
+        // D1 databases - ["DB"] -> { DB: "db-local" }, persisted like KV
+        d1Databases: localResourceIds(options.d1Databases),
+        d1Persist:
+            options.persist !== false
+                ? options.d1PersistPath ?? DEFAULT_D1_PERSIST_PATH
+                : undefined,
 
         // Environment variables and secrets
         bindings: options.vars,
@@ -272,6 +291,31 @@ export async function createWorkerServer(
     // Wait for Miniflare to be ready
     await mf.ready;
     return mf;
+}
+
+/**
+ * Applies pending migrations to the local `DB` database, in a short-lived Miniflare
+ * that shares the dev server's storage, so the server never serves an unmigrated database.
+ *
+ * @returns Names of the migrations applied
+ * @throws D1MigrationError naming the first migration that failed
+ */
+export async function applyLocalD1Migrations(
+    migrations: Migration[],
+    persistPath: string = DEFAULT_D1_PERSIST_PATH
+): Promise<string[]> {
+    const { Miniflare: MiniflareClass } = await loadMiniflare();
+    const mf = new MiniflareClass({
+        modules: true,
+        script: '',
+        d1Databases: localResourceIds(['DB']),
+        d1Persist: persistPath,
+    });
+    try {
+        return await applyD1Migrations(await mf.getD1Database('DB'), migrations);
+    } finally {
+        await mf.dispose();
+    }
 }
 
 /**

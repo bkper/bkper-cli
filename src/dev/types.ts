@@ -45,6 +45,48 @@ interface KVNamespaceListResult {
 `;
 
 /**
+ * D1 types as a constant for inline generation (no @cloudflare/workers-types dependency)
+ */
+const D1_TYPES = `
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
+  exec(query: string): Promise<D1ExecResult>;
+}
+
+interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = unknown>(colName: string): Promise<T | null>;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  run<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+  all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+  raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
+  raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
+}
+
+interface D1Meta {
+  duration: number;
+  size_after: number;
+  rows_read: number;
+  rows_written: number;
+  last_row_id: number;
+  changed_db: boolean;
+  changes: number;
+}
+
+interface D1Result<T = unknown> {
+  success: true;
+  results: T[];
+  meta: D1Meta & Record<string, unknown>;
+}
+
+interface D1ExecResult {
+  count: number;
+  duration: number;
+}
+`;
+
+/**
  * Assets binding type comment - no separate interface needed
  * ASSETS uses inline type { fetch: typeof fetch } matching Cloudflare's definition
  */
@@ -54,7 +96,7 @@ interface KVNamespaceListResult {
  * - Services become typed bindings (e.g., KV: KVNamespace)
  * - Secrets become string properties
  * - ASSETS binding added when static assets are configured
- * - Includes inline KV and Fetcher types (no @cloudflare/workers-types dependency)
+ * - Includes inline KV and D1 types (no @cloudflare/workers-types dependency)
  *
  * @param config - Deployment configuration with services and secrets
  * @returns Generated TypeScript declaration content
@@ -71,6 +113,7 @@ export function generateEnvTypes(config: DeploymentConfig): string {
     const hasServices = config.services && config.services.length > 0;
     const hasSecrets = config.secrets && config.secrets.length > 0;
     const hasKV = config.services?.includes('KV');
+    const hasD1 = config.services?.includes('D1');
     const hasStaticAssets = config.hasStaticAssets === true;
 
     // Add services section
@@ -79,6 +122,8 @@ export function generateEnvTypes(config: DeploymentConfig): string {
         for (const service of config.services!) {
             if (service === 'KV') {
                 lines.push('  KV: KVNamespace;');
+            } else if (service === 'D1') {
+                lines.push('  DB: D1Database;');
             }
             // Add more services as needed
         }
@@ -111,6 +156,12 @@ export function generateEnvTypes(config: DeploymentConfig): string {
         lines.push('');
         lines.push('// KV types (inline, no external dependency)');
         lines.push(KV_TYPES.trim());
+    }
+
+    if (hasD1) {
+        lines.push('');
+        lines.push('// D1 types (inline, no external dependency)');
+        lines.push(D1_TYPES.trim());
     }
 
     return lines.join('\n') + '\n';

@@ -154,6 +154,52 @@ deployment:
         });
     });
 
+    describe('local D1 migrations', function () {
+        it('should not start the server when a migration fails', async function () {
+            this.timeout(30000);
+            fs.writeFileSync(
+                path.join(testDir, 'bkper.yaml'),
+                [
+                    'id: test-app',
+                    'name: Test App',
+                    'deployment:',
+                    '  server: server/src/index.ts',
+                    '  services:',
+                    '    - D1',
+                ].join('\n') + '\n'
+            );
+            fs.writeFileSync(
+                path.join(testDir, 'package.json'),
+                JSON.stringify({ name: 'test-app', devDependencies: { miniflare: '^4' } })
+            );
+            fs.mkdirSync(path.join(testDir, 'node_modules'), { recursive: true });
+            fs.mkdirSync(path.join(testDir, 'migrations'), { recursive: true });
+            fs.writeFileSync(
+                path.join(testDir, 'migrations/0001_init.sql'),
+                'CREATE TABLE notes (id INTEGER PRIMARY KEY);'
+            );
+            fs.writeFileSync(
+                path.join(testDir, 'migrations/0002_broken.sql'),
+                'INSERT INTO missing VALUES (1);'
+            );
+            writeServerSource();
+            process.chdir(testDir);
+
+            const devModule = await import('../../../../src/commands/apps/dev.js');
+
+            try {
+                await devModule.dev({});
+            } catch (e: unknown) {
+                expect((e as Error).message).to.include('process.exit');
+            }
+
+            expect(exitCode).to.equal(1);
+            expect(consoleErrors.join('\n')).to.include('0002_broken.sql');
+            expect(consoleOutput.join('\n')).to.include('0001_init.sql');
+            expect(consoleOutput.join('\n')).not.to.include('Starting server');
+        });
+    });
+
     describe('DevOptions interface', function () {
         it('should export dev function with a single local server option object', async function () {
             const devModule = await import('../../../../src/commands/apps/dev.js');

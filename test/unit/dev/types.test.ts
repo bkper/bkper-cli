@@ -49,6 +49,21 @@ describe('Types Generation Module', function () {
             expect(result).not.to.include('API_KEY: string');
         });
 
+        it('should generate a typed DB binding when D1 is declared', function () {
+            const result = generateEnvTypes({ services: ['KV', 'D1'] });
+
+            expect(result).to.include('KV: KVNamespace;');
+            expect(result).to.include('DB: D1Database;');
+            expect(result).to.include('interface D1Database');
+            expect(result).to.include('interface D1PreparedStatement');
+        });
+
+        it('should not include D1 types when D1 is not declared', function () {
+            const result = generateEnvTypes({ services: ['KV'] });
+
+            expect(result).not.to.include('D1Database');
+        });
+
         it('should generate types with secrets only', function () {
             const config = {
                 secrets: ['API_KEY', 'WEBHOOK_URL'],

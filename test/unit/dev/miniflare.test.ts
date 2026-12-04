@@ -1,6 +1,7 @@
 import { expect, setupTestEnvironment, getTestPaths } from '../helpers/test-setup.js';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import type { Miniflare } from 'miniflare';
 
 const { __dirname } = getTestPaths(import.meta.url);
@@ -9,6 +10,7 @@ const { __dirname } = getTestPaths(import.meta.url);
 let createWorkerServer: typeof import('../../../src/dev/miniflare.js').createWorkerServer;
 let reloadWorker: typeof import('../../../src/dev/miniflare.js').reloadWorker;
 let stopWorkerServer: typeof import('../../../src/dev/miniflare.js').stopWorkerServer;
+let applyLocalD1Migrations: typeof import('../../../src/dev/miniflare.js').applyLocalD1Migrations;
 
 describe('Miniflare Integration', function () {
     // Increase timeout for server operations
@@ -22,6 +24,7 @@ describe('Miniflare Integration', function () {
     const withAssetsWorkerPath = path.join(fixturesDir, 'with-assets.ts');
     const fetchExternalWorkerPath = path.join(fixturesDir, 'fetch-external.ts');
     const headersWorkerPath = path.join(fixturesDir, 'headers.ts');
+    const withD1WorkerPath = path.join(fixturesDir, 'with-d1.ts');
 
     // Track Miniflare instance for cleanup
     let mf: Miniflare | null = null;
@@ -36,6 +39,7 @@ describe('Miniflare Integration', function () {
         createWorkerServer = miniflareModule.createWorkerServer;
         reloadWorker = miniflareModule.reloadWorker;
         stopWorkerServer = miniflareModule.stopWorkerServer;
+        applyLocalD1Migrations = miniflareModule.applyLocalD1Migrations;
     });
 
     beforeEach(function () {
@@ -211,6 +215,63 @@ describe('Miniflare Integration', function () {
             expect(response.status).to.equal(200);
             expect(response.headers.get('location')).to.equal(null);
             expect(await response.text()).to.equal('Hello from Worker!');
+        });
+    });
+
+    describe('local D1', function () {
+        const migrations = [
+            {
+                name: '0001_init.sql',
+                sql: 'CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);',
+            },
+        ];
+        let d1PersistPath: string;
+
+        beforeEach(function () {
+            d1PersistPath = fs.mkdtempSync(path.join(os.tmpdir(), 'bkper-dev-d1-'));
+        });
+
+        afterEach(function () {
+            fs.rmSync(d1PersistPath, { recursive: true, force: true });
+        });
+
+        it('should serve migrated DB data persisted across restarts', async function () {
+            expect(await applyLocalD1Migrations(migrations, d1PersistPath)).to.deep.equal([
+                '0001_init.sql',
+            ]);
+            mf = await createWorkerServer(withD1WorkerPath, {
+                port: testPort,
+                d1Databases: ['DB'],
+                d1PersistPath,
+            });
+            await fetch(`http://localhost:${testPort}/add?body=kept`);
+            await stopWorkerServer(mf);
+            mf = null;
+
+            expect(await applyLocalD1Migrations(migrations, d1PersistPath)).to.deep.equal([]);
+            mf = await createWorkerServer(withD1WorkerPath, {
+                port: testPort,
+                d1Databases: ['DB'],
+                d1PersistPath,
+            });
+            const response = await fetch(`http://localhost:${testPort}/`);
+
+            expect(await response.json()).to.deep.equal(['kept']);
+        });
+
+        it('should keep the DB binding across hot reloads', async function () {
+            await applyLocalD1Migrations(migrations, d1PersistPath);
+            mf = await createWorkerServer(withD1WorkerPath, {
+                port: testPort,
+                d1Databases: ['DB'],
+                d1PersistPath,
+            });
+            await fetch(`http://localhost:${testPort}/add?body=before-reload`);
+
+            await reloadWorker(mf, withD1WorkerPath);
+            const response = await fetch(`http://localhost:${testPort}/`);
+
+            expect(await response.json()).to.deep.equal(['before-reload']);
         });
     });
 
