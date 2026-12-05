@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [5.9.3] - 2026-12-04
+
+-   **Security**
+    -   Updated `tar` to 8 and other dependencies with security fixes. `bkper app init` creates apps as before
+
 ## [5.9.2] - 2026-12-04
 
 -   **Agent Experience**
