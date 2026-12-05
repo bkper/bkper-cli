@@ -2,7 +2,7 @@
 
 ## Overview
 
-Bkper CLI is a command-line client for Bkper (financial accounting platform). The project uses TypeScript, Bun, Mocha for testing, and gts (Google TypeScript Setup) for code style enforcement.
+Bkper CLI is a command-line client for Bkper (financial accounting platform). The project uses TypeScript, Bun, and Mocha for testing.
 
 ## README file
 
@@ -61,7 +61,6 @@ TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tsconfig.test.json npx mocha --confi
 
 ### TypeScript Configuration
 
--   Extends Google TypeScript Setup (gts/tsconfig-google.json)
 -   Strict mode enabled (`strict: true`)
 -   ESM modules (`"type": "module"`)
 -   Target: ES2015, Module: ESNext
