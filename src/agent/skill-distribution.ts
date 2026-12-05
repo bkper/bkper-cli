@@ -152,7 +152,7 @@ export async function createSkillDistributionAssets(
         {
             cwd: skillDir,
             file: archivePath,
-            gzip: {portable: true},
+            gzip: true,
             portable: true,
             noMtime: true,
         },

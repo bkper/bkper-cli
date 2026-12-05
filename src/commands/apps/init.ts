@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { Readable } from 'stream';
 import * as tar from 'tar';
 import * as YAML from 'yaml';
 import { ensureGitInitialized } from './git/inspect.js';
@@ -170,38 +169,28 @@ async function downloadTemplate(targetDir: string): Promise<void> {
         throw new Error(`Failed to download template: ${response.statusText}`);
     }
 
-    // Create parent directory
-    fs.mkdirSync(targetDir, { recursive: true });
-
-    // Convert Web ReadableStream to Node.js Readable
-    const reader = response.body?.getReader();
-    if (!reader) {
+    if (!response.body) {
         throw new Error('Failed to get response body reader');
     }
 
-    const nodeStream = new Readable({
-        async read() {
-            const { done, value } = await reader.read();
-            if (done) {
-                this.push(null);
-            } else {
-                this.push(Buffer.from(value));
-            }
-        },
-    });
+    // Create parent directory
+    fs.mkdirSync(targetDir, { recursive: true });
 
-    // Extract tarball, stripping the first directory component
-    await new Promise<void>((resolve, reject) => {
-        nodeStream
-            .pipe(
-                tar.extract({
-                    cwd: targetDir,
-                    keep: true,
-                    strip: 1, // Remove the "bkper-app-template-main" prefix
-                })
-            )
-            .on('finish', resolve)
-            .on('error', reject);
+    await extractTemplateArchive(response.body, targetDir);
+}
+
+/**
+ * Extracts a GitHub branch tarball into targetDir, without its top-level folder and keeping existing files.
+ */
+export async function extractTemplateArchive(
+    body: ReadableStream<Uint8Array>,
+    targetDir: string
+): Promise<void> {
+    await tar.extract({
+        input: body,
+        cwd: targetDir,
+        keep: true,
+        strip: 1, // Remove the "bkper-app-template-main" prefix
     });
 }
 
