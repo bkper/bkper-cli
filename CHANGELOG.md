@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [5.9.4] - 2026-12-04
+
+-   **Security**
+    -   Updated dependencies of `bkper agent` and of the CLI's development tooling with security fixes
+
 ## [5.9.3] - 2026-12-04
 
 -   **Security**
