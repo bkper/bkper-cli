@@ -57,10 +57,9 @@ Any authorized app developer can start from the shared codebase:
 ```bash
 bkper app clone <appId>
 cd <appId>
-npm install
 ```
 
-`bkper app clone` copies the repository but does not install dependencies or run repository scripts. A teammate or coding agent can then work in the local clone, run the project's checks, commit changes, and push them back to the shared repository. Another authorized developer can pull or clone that history and continue the work.
+`bkper app clone` copies the repository but does not install dependencies or run repository scripts. Install them as the Development section of the app's `AGENTS.md` shows. A teammate or coding agent can then work in the local clone, run the project's checks, commit changes, and push them back to the shared repository. Another authorized developer can pull or clone that history and continue the work.
 
 Keep agent instructions such as `AGENTS.md` in the repository so every teammate and coding agent starts with the same project context and safety rules.
 
@@ -72,7 +71,7 @@ Source storage and app deployment are separate operations. Apps without a Git re
 | ------------------ | ------------------------------------------------------------------------------ | --------------- |
 | `git push`         | Stores committed source in the managed repository.                             | No              |
 | `bkper app sync`   | Safely pushes managed source, then syncs app metadata from `bkper.yaml`.       | No              |
-| `npm run build`    | Creates local build output in `dist/`.                                         | No              |
+| `build` script     | Creates local build output in `dist/`.                                         | No              |
 | `bkper app deploy` | Pushes and verifies the managed commit, then uploads the existing local build. | Yes             |
 
 An ordinary Git push never deploys. `bkper app deploy` also does not run a build, so build locally before deploying the result you intend to release. The CLI verifies the stored source commit but does not prove that the local `dist/` output was built from it.

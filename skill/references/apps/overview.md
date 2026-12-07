@@ -56,13 +56,7 @@ Declare the services you need in [`bkper.yaml`](https://bkper.com/docs/platform/
 
 ### Developer experience
 
-The project template composes the full development environment:
-
-```bash
-npm run dev
-```
-
-This runs two processes concurrently: `vite dev` for the client UI (HMR), and `bkper app dev` for the Worker runtime (Miniflare for `/api/*` and `/events`, plus a Cloudflare tunnel so Bkper can route webhook events to your laptop). Your entire development environment, running locally.
+The project template composes the full development environment in its `dev` script, which runs two processes concurrently: `vite dev` for the client UI (HMR), and `bkper app dev` for the Worker runtime (Miniflare for `/api/*` and `/events`, plus a Cloudflare tunnel so Bkper can route webhook events to your laptop). Your entire development environment, running locally.
 
 ### Shared app source
 
@@ -74,12 +68,7 @@ See [Shared App Source](https://bkper.com/docs/platform/apps/shared-app-source.m
 
 ### Deployment
 
-Check and deploy the app template:
-
-```bash
-npm run check
-npm run deploy
-```
+Check and deploy the app with the template's `check` and `deploy` scripts.
 
 Your app is live at `{appId}.bkper.app`. The platform handles routing, SSL, and edge distribution.
 
@@ -110,13 +99,9 @@ The platform eliminates all of this. You write business logic, the platform hand
 # Create a new app from the template
 bkper app init my-app
 cd my-app
-
-# Install dependencies and start developing
-npm install
-npm run dev
 ```
 
-This gives you a working app with a client UI, server API routes, and `/events` handling in one Worker — all running locally with full HMR and webhook tunneling.
+Then install the dependencies and run the `dev` script, as the Development section of the app's `AGENTS.md` shows. This gives you a working app with a client UI, server API routes, and `/events` handling in one Worker — all running locally with full HMR and webhook tunneling.
 
 ## Next steps
 

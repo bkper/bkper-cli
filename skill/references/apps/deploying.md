@@ -4,19 +4,11 @@
 
 Sync and deployment require an attached, clean, committed Git branch whose current commit is stored remotely. Bkper-managed private Git is recommended. Apps without Git receive actionable initialization and managed-sync instructions from the CLI; external repositories must configure and push the current branch to its intended upstream.
 
-Run the template's deterministic checks before releasing:
-
-```bash
-npm run check
-```
+Run the template's deterministic checks, its `check` script, before releasing.
 
 1. **Build** — Compile your code
 
-    ```bash
-    npm run build
-    ```
-
-    This type-checks every workspace, then runs two build steps:
+    Run the template's `build` script. It type-checks every workspace, then runs two build steps:
     - Client (Vite) to static assets in `dist/client/`
     - Server Worker bundle (esbuild) to `dist/server/`
 
@@ -38,13 +30,7 @@ npm run check
 
     Deploy verifies stored source again. Managed source is pushed and Platform-verified; external source is checked against the configured upstream by the CLI. Deploy then uploads your existing pre-built code from `dist/` to the Bkper Platform. The command does not run a build, and the Platform does not prove that `dist/` was produced from the verified commit. Your app is live at `https://{appId}.bkper.app`.
 
-The app template combines all three after source changes are committed:
-
-```bash
-npm run deploy
-```
-
-Use `npm run deploy:preview` for the preview environment.
+After source changes are committed, the template's `deploy` script combines all three. Use its `deploy:preview` script for the preview environment.
 
 > **Caution: Source is not deployment**
 > An ordinary `git push` stores source only and never deploys. `bkper app sync` also does not deploy. Run `bkper app deploy` explicitly when the local build is ready to release.

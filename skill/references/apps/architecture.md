@@ -30,16 +30,15 @@ my-app/
 │       ├── domain/      — client-only Schemas and errors
 │       ├── connectors/  — Auth, BkperApi, AppApiClient
 │       └── kit/         — Web Awesome elements the client uses
-├── scripts/             — checks run by npm run check
+├── scripts/             — checks run by the check script
 ├── AGENTS.md
 ├── bkper.yaml
 ├── env.d.ts
 ├── oxlint.config.ts
-├── package.json
-└── package-lock.json
+└── package.json
 ```
 
-The root npm workspace orchestrates development, checks, tests, builds, and deployment over three workspaces:
+The root workspace orchestrates development, checks, tests, builds, and deployment over three workspaces:
 
 - **`shared/`** holds the API contract and imports only `effect`.
 - **`server/`** holds the Worker and its dependencies.
@@ -138,7 +137,7 @@ When changing the API:
 
 1. Change `AppApi` and its Schemas in `shared/`, the handler and service in `server/`, their tests, and the client if it uses the route.
 2. Review the OpenAPI snapshot diff and update it intentionally.
-3. Run `npm run check` before release.
+3. Run the `check` script before release.
 
 Keep existing `/api/v1/*` contracts backward compatible. Additive fields and routes can remain in `v1`; breaking changes belong in a new group such as `/api/v2/*`.
 

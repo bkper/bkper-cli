@@ -4,11 +4,7 @@ Local development uses two composable processes — the worker runtime and the c
 
 ## What runs
 
-```bash
-npm run dev
-```
-
-The project template runs both processes via `concurrently`:
+The project template's `dev` script runs both processes via `concurrently`:
 
 1. **`vite dev`** — Client dev server with HMR and Effect UI DevTools. Client changes reflect instantly in the browser. Configured in `client/vite.config.ts`.
 2. **`bkper app dev`** — The worker runtime:
@@ -16,7 +12,9 @@ The project template runs both processes via `concurrently`:
     - **Cloudflare tunnel** — Exposes `/events` via a public URL so Bkper can route webhook events to your machine.
     - **File watching** — Server changes trigger automatic rebuilds via esbuild.
 
-You can also run them independently: `npm run dev:client` for just the UI, or `npm run dev:server` for the local Worker.
+You can also run them independently: the `dev:client` script for just the UI, or the `dev:server` script for the local Worker.
+
+The Development section of the app's `AGENTS.md` shows how to install dependencies and run its scripts.
 
 ## URLs
 
@@ -54,7 +52,7 @@ Before starting development, run:
 bkper auth login   # one-time setup
 ```
 
-Then `npm run dev` handles local authentication. The client's `Auth` service gets tokens from `@bkper/web-auth`; both `bkper-js` and the typed app API client use them.
+Then the `dev` script handles local authentication. The client's `Auth` service gets tokens from `@bkper/web-auth`; both `bkper-js` and the typed app API client use them.
 
 Local outbound uses your CLI credentials when the app server or event handler calls Bkper.
 
@@ -208,13 +206,13 @@ Rebuild it after changing services or secrets in `bkper.yaml`:
 bkper app build
 ```
 
-`npm run check` fails when the committed `env.d.ts` or `.dev.vars.example` is out of date.
+The `check` script fails when the committed `env.d.ts` or `.dev.vars.example` is out of date.
 
 ## Checks
 
-`npm run check` is the single gate before considering a change complete. It runs:
+The `check` script is the single gate before considering a change complete. It runs:
 
-- **Formatting** — oxfmt; fix with `npm run format`.
+- **Formatting** — oxfmt; fix with the `format` script.
 - **Lint and types** — oxlint with the Cloudflare and Effect strict presets, type-checked on tsrs, warnings denied (`oxlint.config.ts`).
 - **Module boundaries** — per-folder import and global rules in `oxlint.config.ts`, such as client and server never importing each other.
 - **No `await` in loops** — batch requests or run them in parallel instead of awaiting one after another.
@@ -226,15 +224,15 @@ bkper app build
 - **Generated files** — `env.d.ts` and `.dev.vars.example` match `bkper.yaml`.
 - **Agent guidance** — `AGENTS.md` keeps its guidance markers, and the Web Awesome agent skills are synced.
 
-Run parts on their own with `npm test`, `npm run lint`, or `npm run typecheck`. Never loosen a lint rule, type-check flag, or test to get green; a lint exception needs its reason written next to it in `oxlint.config.ts`.
+Run parts on their own with the `test`, `lint`, or `typecheck` scripts. Never loosen a lint rule, type-check flag, or test to get green; a lint exception needs its reason written next to it in `oxlint.config.ts`.
 
 ## The development loop
 
-1. Run `npm run dev`.
+1. Run the `dev` script.
 2. Edit client code and use Vite HMR.
 3. Edit server code and let the Worker reload.
 4. Trigger events in Bkper and inspect handler responses in the activity stream.
-5. Run `npm run check` before considering the change complete.
+5. Run the `check` script before considering the change complete.
 
 ## Develop with Bkper Agent
 

@@ -19,12 +19,9 @@ This tutorial walks you through building and deploying a Bkper app from scratch.
 
 2. **Install and start developing**
 
-    ```bash
-    npm install
-    npm run dev
-    ```
+    Install the dependencies and run the `dev` script, as the Development section of the app's `AGENTS.md` shows.
 
-    This runs the Vite client dev server and the local Worker runtime with automatic event tunneling. See [Development Experience](https://bkper.com/docs/platform/apps/development.md) for details.
+    The `dev` script runs the Vite client dev server and the local Worker runtime with automatic event tunneling. See [Development Experience](https://bkper.com/docs/platform/apps/development.md) for details.
 
 3. **Open the app**
 
@@ -60,12 +57,9 @@ This tutorial walks you through building and deploying a Bkper app from scratch.
 
 9. **Check and deploy**
 
-    ```bash
-    npm run check
-    npm run deploy
-    ```
+    Run the `check` script, then the `deploy` script.
 
-    `npm run check` verifies formatting, lint with type checking, tests, and the client build. See [Development Experience → Checks](https://bkper.com/docs/platform/apps/development.md#checks).
+    `check` verifies formatting, lint with type checking, tests, and the client build. See [Development Experience → Checks](https://bkper.com/docs/platform/apps/development.md#checks).
 
     Deployment is explicit: syncing or pushing source does not deploy the app. Your app is live at `https://my-app.bkper.app`. See [Building & Deploying](https://bkper.com/docs/platform/apps/deploying.md) for preview environments, secrets, and KV.
 
