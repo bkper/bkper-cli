@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+-   **App Development**
+    -   Fixed `bkper app init` crashing at times with `assert(!this.paused)` on Node 24: it now downloads the whole template before extracting it
+
 ## [5.9.5] - 2026-12-07
 
 -   **App Development**

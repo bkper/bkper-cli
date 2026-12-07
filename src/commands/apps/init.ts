@@ -156,10 +156,13 @@ function validateAppName(name: string): { valid: boolean; error?: string } {
 /**
  * Downloads and extracts the template tarball from GitHub.
  */
-async function downloadTemplate(targetDir: string): Promise<void> {
+export async function downloadTemplate(
+    targetDir: string,
+    fetchTemplate: (url: string, init: RequestInit) => Promise<Response> = fetch
+): Promise<void> {
     const tarballUrl = `https://github.com/${TEMPLATE_REPO}/archive/refs/heads/${TEMPLATE_BRANCH}.tar.gz`;
 
-    const response = await fetch(tarballUrl, {
+    const response = await fetchTemplate(tarballUrl, {
         headers: {
             'User-Agent': 'bkper-cli',
         },
@@ -169,25 +172,24 @@ async function downloadTemplate(targetDir: string): Promise<void> {
         throw new Error(`Failed to download template: ${response.statusText}`);
     }
 
-    if (!response.body) {
-        throw new Error('Failed to get response body reader');
-    }
+    // Read the whole archive before extracting: Node's undici crashes if the server closes the connection while
+    // the extractor's backpressure keeps a streamed body paused.
+    const archive = new Uint8Array(await response.arrayBuffer());
 
-    // Create parent directory
     fs.mkdirSync(targetDir, { recursive: true });
 
-    await extractTemplateArchive(response.body, targetDir);
+    await extractTemplateArchive(archive, targetDir);
 }
 
 /**
  * Extracts a GitHub branch tarball into targetDir, without its top-level folder and keeping existing files.
  */
 export async function extractTemplateArchive(
-    body: ReadableStream<Uint8Array>,
+    archive: Uint8Array,
     targetDir: string
 ): Promise<void> {
     await tar.extract({
-        input: body,
+        input: archive,
         cwd: targetDir,
         keep: true,
         strip: 1, // Remove the "bkper-app-template-main" prefix

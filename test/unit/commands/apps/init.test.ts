@@ -1,9 +1,10 @@
 import { execFileSync } from 'child_process';
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { expect } from '../../helpers/test-setup.js';
-import { extractTemplateArchive } from '../../../../src/commands/apps/init.js';
+import { downloadTemplate, extractTemplateArchive } from '../../../../src/commands/apps/init.js';
 
 const ARCHIVE_PREFIX = 'bkper-app-template-main/';
 
@@ -12,7 +13,10 @@ function git(cwd: string, ...args: string[]): Buffer {
 }
 
 // GitHub serves branch tarballs from `git archive`, which adds a pax global header with the commit id.
-function createTemplateArchive(repoDir: string): Uint8Array {
+function createTemplateArchive(
+    repoDir: string,
+    extraFiles: Record<string, Uint8Array> = {}
+): Uint8Array {
     fs.mkdirSync(path.join(repoDir, 'client/src'), { recursive: true });
     fs.mkdirSync(path.join(repoDir, 'scripts'), { recursive: true });
     fs.writeFileSync(path.join(repoDir, 'package.json'), '{"name":"template"}\n');
@@ -20,6 +24,9 @@ function createTemplateArchive(repoDir: string): Uint8Array {
     fs.writeFileSync(path.join(repoDir, 'client/src/main.ts'), 'export {};\n');
     fs.writeFileSync(path.join(repoDir, 'scripts/check.sh'), '#!/bin/sh\necho ok\n');
     fs.chmodSync(path.join(repoDir, 'scripts/check.sh'), 0o755);
+    for (const [file, contents] of Object.entries(extraFiles)) {
+        fs.writeFileSync(path.join(repoDir, file), contents);
+    }
 
     git(repoDir, 'init', '-q');
     git(repoDir, 'add', '-A');
@@ -37,18 +44,28 @@ function createTemplateArchive(repoDir: string): Uint8Array {
     return git(repoDir, 'archive', '--format=tar.gz', `--prefix=${ARCHIVE_PREFIX}`, 'HEAD');
 }
 
-function streamOf(bytes: Uint8Array, chunkSize = 1024): ReadableStream<Uint8Array> {
-    let offset = 0;
-    return new ReadableStream<Uint8Array>({
-        pull(controller) {
-            if (offset >= bytes.length) {
-                controller.close();
+// Holds the gzip trailer back for a moment, recording which files were written before the download ended.
+function slowEndingResponse(
+    bytes: Uint8Array,
+    targetDir: string
+): { response: Response; filesBeforeEnd: () => string[] | undefined } {
+    const trailerStart = bytes.length - 8;
+    let filesBeforeEnd: string[] | undefined;
+    let sentBody = false;
+    const body = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+            if (!sentBody) {
+                sentBody = true;
+                controller.enqueue(bytes.slice(0, trailerStart));
                 return;
             }
-            controller.enqueue(bytes.slice(offset, offset + chunkSize));
-            offset += chunkSize;
+            await new Promise(resolve => setTimeout(resolve, 200));
+            filesBeforeEnd = fs.existsSync(targetDir) ? fs.readdirSync(targetDir) : [];
+            controller.enqueue(bytes.slice(trailerStart));
+            controller.close();
         },
     });
+    return { response: new Response(body), filesBeforeEnd: () => filesBeforeEnd };
 }
 
 function listTree(dir: string, base = dir): string[] {
@@ -83,7 +100,7 @@ describe('apps init template extraction', function () {
     });
 
     it('extracts the template without its top-level folder', async function () {
-        await extractTemplateArchive(streamOf(archive), targetDir);
+        await extractTemplateArchive(archive, targetDir);
 
         expect(listTree(targetDir)).to.deep.equal([
             '.gitignore',
@@ -100,7 +117,7 @@ describe('apps init template extraction', function () {
     });
 
     it('keeps executable file modes', async function () {
-        await extractTemplateArchive(streamOf(archive), targetDir);
+        await extractTemplateArchive(archive, targetDir);
 
         const mode = fs.statSync(path.join(targetDir, 'scripts/check.sh')).mode;
         expect(mode & 0o111).to.not.equal(0);
@@ -110,7 +127,7 @@ describe('apps init template extraction', function () {
     it('keeps files already in the target folder', async function () {
         fs.writeFileSync(path.join(targetDir, '.gitignore'), 'mine\n');
 
-        await extractTemplateArchive(streamOf(archive), targetDir);
+        await extractTemplateArchive(archive, targetDir);
 
         expect(fs.readFileSync(path.join(targetDir, '.gitignore'), 'utf8')).to.equal('mine\n');
         expect(fs.existsSync(path.join(targetDir, 'package.json'))).to.equal(true);
@@ -121,11 +138,27 @@ describe('apps init template extraction', function () {
 
         let error: unknown;
         try {
-            await extractTemplateArchive(streamOf(notATarball), targetDir);
+            await extractTemplateArchive(notATarball, targetDir);
         } catch (err) {
             error = err;
         }
 
         expect(error).to.be.instanceOf(Error);
+    });
+
+    it('reads the whole template download before extracting it', async function () {
+        const repoDir = path.join(workDir, 'large-template');
+        fs.mkdirSync(repoDir);
+        // An archive this small would only be decompressed at its end, like a buffered download.
+        const largeArchive = createTemplateArchive(repoDir, {
+            'logo.png': crypto.randomBytes(64 * 1024),
+        });
+        const downloadDir = path.join(workDir, 'downloaded-app');
+        const { response, filesBeforeEnd } = slowEndingResponse(largeArchive, downloadDir);
+
+        await downloadTemplate(downloadDir, async () => response);
+
+        expect(filesBeforeEnd()).to.deep.equal([]);
+        expect(fs.existsSync(path.join(downloadDir, 'package.json'))).to.equal(true);
     });
 });
