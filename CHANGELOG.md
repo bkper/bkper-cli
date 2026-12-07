@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+-   **App Development**
+    -   Renamed `bkper app db query` to `bkper app db execute`, since it also writes on preview. The production database still only accepts reads
+
 ## [5.9.4] - 2026-12-04
 
 -   **Security**

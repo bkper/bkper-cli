@@ -50,7 +50,7 @@ export interface DbOptions {
     production?: boolean;
 }
 
-export interface DbQueryOptions extends DbOptions {
+export interface DbExecuteOptions extends DbOptions {
     json?: boolean;
 }
 

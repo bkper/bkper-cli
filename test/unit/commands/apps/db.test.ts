@@ -2,7 +2,7 @@ import { expect, setupTestEnvironment } from '../../helpers/test-setup.js';
 import sinon from 'sinon';
 import {
     exportAppDatabase,
-    queryAppDatabase,
+    executeAppDatabaseSql,
     renderQueryResult,
     restoreAppDatabase,
     type DbDependencies,
@@ -40,11 +40,11 @@ describe('CLI - app db Commands', function () {
         sinon.restore();
     });
 
-    describe('query', function () {
-        it('should query the preview database by default', async function () {
+    describe('execute', function () {
+        it('should run SQL on the preview database by default', async function () {
             const post = sinon.stub().resolves({ data: { results: [{ id: 1 }] } });
 
-            await queryAppDatabase(
+            await executeAppDatabaseSql(
                 'SELECT 1',
                 {},
                 dependencies({ createPlatformClient: () => ({ POST: post }) })
@@ -59,10 +59,10 @@ describe('CLI - app db Commands', function () {
             ]);
         });
 
-        it('should query production only with --production', async function () {
+        it('should use production only with --production', async function () {
             const post = sinon.stub().resolves({ data: { results: [] } });
 
-            await queryAppDatabase(
+            await executeAppDatabaseSql(
                 'SELECT 1',
                 { production: true },
                 dependencies({ createPlatformClient: () => ({ POST: post }) })
@@ -74,7 +74,7 @@ describe('CLI - app db Commands', function () {
         it('should read the SQL from stdin when no argument is given', async function () {
             const post = sinon.stub().resolves({ data: { results: [] } });
 
-            await queryAppDatabase(
+            await executeAppDatabaseSql(
                 undefined,
                 {},
                 dependencies({
@@ -90,7 +90,7 @@ describe('CLI - app db Commands', function () {
             const post = sinon.stub();
 
             await expectRejection(
-                queryAppDatabase('  ', {}, dependencies({ createPlatformClient: () => ({ POST: post }) })),
+                executeAppDatabaseSql('  ', {}, dependencies({ createPlatformClient: () => ({ POST: post }) })),
                 /SQL/
             );
             expect(post.called).to.equal(false);
@@ -101,13 +101,13 @@ describe('CLI - app db Commands', function () {
             const post = sinon.stub().resolves({ data: result });
             const deps = dependencies({ createPlatformClient: () => ({ POST: post }) });
 
-            await queryAppDatabase('SELECT * FROM notes', {}, deps);
+            await executeAppDatabaseSql('SELECT * FROM notes', {}, deps);
             const table = output(log);
             expect(table).to.match(/id\s+title\s+done/);
             expect(table).to.match(/1\s+Hello\s+NULL/);
 
             log.resetHistory();
-            await queryAppDatabase('SELECT * FROM notes', { json: true }, deps);
+            await executeAppDatabaseSql('SELECT * FROM notes', { json: true }, deps);
             expect(JSON.parse(output(log))).to.deep.equal(result);
         });
 
@@ -120,7 +120,7 @@ describe('CLI - app db Commands', function () {
                 });
 
             await expectRejection(
-                queryAppDatabase(
+                executeAppDatabaseSql(
                     'DELETE FROM notes',
                     { production: true },
                     failWith('READ_ONLY', 'The production database is read-only here.')
@@ -128,7 +128,7 @@ describe('CLI - app db Commands', function () {
                 /read-only[\s\S]*preview/
             );
             await expectRejection(
-                queryAppDatabase(
+                executeAppDatabaseSql(
                     'SELECT 1',
                     {},
                     failWith('DATABASE_NOT_FOUND', "App 'my-app' has no database in preview.")
@@ -136,7 +136,7 @@ describe('CLI - app db Commands', function () {
                 /no database in preview[\s\S]*--production/
             );
             await expectRejection(
-                queryAppDatabase(
+                executeAppDatabaseSql(
                     'SELECT 1',
                     {},
                     failWith('ACCESS_DENIED', "You do not have permission to use app 'my-app' database.")

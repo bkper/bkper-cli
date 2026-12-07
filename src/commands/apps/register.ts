@@ -18,7 +18,7 @@ import {
     secretsPut,
     secretsList,
     secretsDelete,
-    queryAppDatabase,
+    executeAppDatabaseSql,
     exportAppDatabase,
     restoreAppDatabase,
     wantsJsonOutput,
@@ -262,17 +262,17 @@ export function registerAppCommands(program: Command): void {
     // Database subcommands
     const dbCommand = appCommand
         .command('db')
-        .description("Query, export and restore the app's database (preview by default)");
+        .description("Run SQL on, export and restore the app's database (preview by default)");
 
     dbCommand
-        .command('query [sql]')
+        .command('execute [sql]')
         .description('Run SQL on the app database (or pipe it via stdin); production is read-only')
         .option('--production', 'Use the production database (reads only)')
         .action((sql: string | undefined, options, command: Command) =>
             withAction(
-                'querying app database',
+                'executing SQL on app database',
                 async () => {
-                    await queryAppDatabase(sql, {
+                    await executeAppDatabaseSql(sql, {
                         production: options.production,
                         json: wantsJsonOutput(command),
                     });

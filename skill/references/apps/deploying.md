@@ -214,11 +214,14 @@ Rehearse each migration with `bkper app deploy --preview` first. Preview has its
 The app owner and its developers can work with the deployed database from the app directory. The `bkper app db` commands use the preview database unless you pass `--production`.
 
 ```bash
-# Run SQL on the preview database (or pipe the SQL via stdin)
-bkper app db query "SELECT * FROM notes LIMIT 10"
+# Run SQL on the preview database
+bkper app db execute "SELECT * FROM notes LIMIT 10"
+
+# Run a SQL file on the preview database, such as seed data
+bkper app db execute < seed.sql
 
 # Read the production database
-bkper app db query "SELECT COUNT(*) AS n FROM notes" --production
+bkper app db execute "SELECT COUNT(*) AS n FROM notes" --production
 
 # Download a SQL dump (default file: <appId>-<env>-<timestamp>.sql)
 bkper app db export --output backup.sql
@@ -228,7 +231,7 @@ bkper app db restore --to 2026-01-27T12:00:00Z
 bkper app db restore --bookmark <bookmark> --production
 ```
 
-- **Query** — Prints a table, or JSON with `--json`. On production, it accepts only a single `SELECT`, `WITH`, or `EXPLAIN` statement.
+- **Execute** — Runs any SQL on preview and prints the rows of the last statement as a table, or JSON with `--json`. On production, it accepts only a single `SELECT`, `WITH`, or `EXPLAIN` statement.
 - **Export** — Blocks every other request to the database while it runs, including your live app's. Export production when it is quiet.
 - **Restore** — Goes back to any minute in the last 30 days, or to a bookmark. It overwrites the database in place and discards every write since that point. It asks for confirmation, or takes `--force` when not interactive, then prints the `bkper app db restore --bookmark ...` command that undoes it.
 

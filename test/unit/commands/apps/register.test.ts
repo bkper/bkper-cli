@@ -78,13 +78,18 @@ describe('CLI - app command registration', function () {
         registerAppCommands(program);
 
         const db = findCommand(findCommand(program, 'app'), 'db');
-        const query = findCommand(db, 'query');
+        const execute = findCommand(db, 'execute');
         const exportCommand = findCommand(db, 'export');
         const restore = findCommand(db, 'restore');
 
-        expect(query.registeredArguments.map(argument => argument.name())).to.deep.equal(['sql']);
-        expect(query.registeredArguments[0]?.required).to.equal(false);
-        expect(optionLongNames(query)).to.deep.equal(['--production']);
+        expect(db.commands.map(command => command.name())).to.deep.equal([
+            'execute',
+            'export',
+            'restore',
+        ]);
+        expect(execute.registeredArguments.map(argument => argument.name())).to.deep.equal(['sql']);
+        expect(execute.registeredArguments[0]?.required).to.equal(false);
+        expect(optionLongNames(execute)).to.deep.equal(['--production']);
         expect(optionLongNames(exportCommand)).to.deep.equal(['--production', '--output']);
         expect(optionLongNames(restore)).to.deep.equal([
             '--to',

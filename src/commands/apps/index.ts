@@ -4,9 +4,9 @@
 
 export type {
     DeployOptions,
+    DbExecuteOptions,
     DbExportOptions,
     DbOptions,
-    DbQueryOptions,
     DbRestoreOptions,
     DeployResult,
     Environment,
@@ -83,8 +83,8 @@ export { secretsDelete, secretsList, secretsPut } from './secrets.js';
 
 // Database
 export {
+    executeAppDatabaseSql,
     exportAppDatabase,
-    queryAppDatabase,
     renderQueryResult,
     restoreAppDatabase,
     wantsJsonOutput,

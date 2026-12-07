@@ -299,11 +299,14 @@ Use `--preview` to manage preview secrets.
 Apps that declare `DB` in `deployment.services` get one SQL database per environment (Cloudflare D1), bound as `env.DB`. Work with the deployed data from the app directory:
 
 ```bash
-# Run SQL on the preview database (or pipe the SQL via stdin)
-bkper app db query "SELECT * FROM notes LIMIT 10"
+# Run SQL on the preview database
+bkper app db execute "SELECT * FROM notes LIMIT 10"
+
+# Run a SQL file on the preview database, such as seed data
+bkper app db execute < seed.sql
 
 # Read the production database; it only accepts reads here
-bkper app db query "SELECT COUNT(*) AS n FROM notes" --production
+bkper app db execute "SELECT COUNT(*) AS n FROM notes" --production
 
 # Download a SQL dump (default file: <appId>-<env>-<timestamp>.sql)
 bkper app db export --output backup.sql
@@ -313,7 +316,7 @@ bkper app db restore --to 2026-01-27T12:00:00Z
 bkper app db restore --bookmark <bookmark> --production
 ```
 
-The `db` commands use the preview database unless `--production` is given. Query results print as a table; use `--json` for JSON. The database does not serve queries while it exports. `restore` overwrites the database in place: it asks for confirmation (`--force` skips it, and is required when not interactive), then prints the `bkper app db restore --bookmark ...` command that undoes it. When a deploy migration fails, the deploy prints the same command for the restore point taken before its migrations. Only the app owner and its developers can use these commands.
+The `db` commands use the preview database unless `--production` is given. `execute` prints the rows of the last statement as a table; use `--json` for JSON. The database does not serve queries while it exports. `restore` overwrites the database in place: it asks for confirmation (`--force` skips it, and is required when not interactive), then prints the `bkper app db restore --bookmark ...` command that undoes it. When a deploy migration fails, the deploy prints the same command for the restore point taken before its migrations. Only the app owner and its developers can use these commands.
 
 ---
 

@@ -11,9 +11,9 @@ import type {
     DatabaseQueryResult,
     DatabaseRestoreBody,
     DatabaseRestoreResult,
+    DbExecuteOptions,
     DbExportOptions,
     DbOptions,
-    DbQueryOptions,
     DbRestoreOptions,
     Environment,
 } from './types.js';
@@ -187,9 +187,9 @@ export function renderQueryResult(result: DatabaseQueryResult, json: boolean): s
 /**
  * Runs SQL, given or read from stdin, on the app database and prints the result.
  */
-export async function queryAppDatabase(
+export async function executeAppDatabaseSql(
     sql: string | undefined,
-    options: DbQueryOptions = {},
+    options: DbExecuteOptions = {},
     dependencies: DbDependencies = defaultDependencies
 ): Promise<void> {
     const statement = (sql ?? (await dependencies.readStdin()) ?? '').trim();
