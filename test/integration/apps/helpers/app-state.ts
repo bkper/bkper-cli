@@ -2,7 +2,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { runCli, runCommand } from './cli-helpers.js';
+import { runAppScript, runCli, runCommand } from './cli-helpers.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const APP_NAME = 'my-app';
@@ -162,8 +162,7 @@ export class AppStateManager {
         this.linkLocalBkper(targetPath);
 
         // Build client assets through the root workspace orchestrator, then bundle the Worker.
-        // The template's scripts call `npm run --workspace`; bun ignores --workspace and recurses.
-        await runCommand('npm', ['run', 'build:client'], targetPath);
+        await runAppScript('build:client', targetPath);
         await runCli(['app', 'build'], targetPath);
     }
 
@@ -179,7 +178,7 @@ export class AppStateManager {
         this.copyDirectory(builtPath, targetPath);
 
         // Run clean
-        await runCommand('npm', ['run', 'clean'], targetPath);
+        await runAppScript('clean', targetPath);
     }
 
     /**
@@ -208,7 +207,7 @@ export class AppStateManager {
 
         await runCommand('bun', ['install'], clonePath);
         this.linkLocalBkper(clonePath);
-        await runCommand('npm', ['run', 'build:client'], clonePath);
+        await runAppScript('build:client', clonePath);
         await runCli(['app', 'build'], clonePath);
         return clonePath;
     }

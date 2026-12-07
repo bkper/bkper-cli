@@ -49,6 +49,16 @@ export async function runCli(
 }
 
 /**
+ * Run a package.json script of a generated app.
+ * Bun rewrites `npm run` inside scripts, which breaks the `--workspace` scripts of npm-based
+ * templates, so apps that keep a `package-lock.json` run their scripts with npm.
+ */
+export async function runAppScript(script: string, appDir: string): Promise<void> {
+    const runner = fs.existsSync(path.join(appDir, 'package-lock.json')) ? 'npm' : 'bun';
+    await runCommand(runner, ['run', script], appDir);
+}
+
+/**
  * Start a CLI command and return the process (for long-running commands like dev)
  */
 export function startCli(

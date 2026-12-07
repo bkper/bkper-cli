@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { AppStateManager } from './helpers/app-state.js';
 import { setupAppTest } from './helpers/test-setup.js';
-import { assertCleaned, assertArtifacts, runCommand } from './helpers/cli-helpers.js';
+import { assertCleaned, assertArtifacts, runAppScript } from './helpers/cli-helpers.js';
 import { expect } from '../helpers.js';
 
 describe('Integration: app clean', function () {
@@ -30,7 +30,7 @@ describe('Integration: app clean', function () {
         assertArtifacts(appDir);
 
         // Run clean
-        await runCommand('npm', ['run', 'clean'], appDir);
+        await runAppScript('clean', appDir);
 
         // Verify artifacts are removed
         assertCleaned(appDir);
