@@ -36,7 +36,7 @@ describe('Integration: app init', function () {
         expect(fs.existsSync(path.join(appDir, 'server/src')), 'server/src should exist').to.be.true;
     });
 
-    it('should keep npm package metadata names aligned', async function () {
+    it('should keep package metadata names aligned', async function () {
         this.timeout(5000);
 
         if (!appDir) {
@@ -44,10 +44,15 @@ describe('Integration: app init', function () {
         }
 
         const packageJson = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8'));
-        const packageLock = JSON.parse(
-            fs.readFileSync(path.join(appDir, 'package-lock.json'), 'utf8')
-        );
         expect(packageJson.name).to.equal(APP_NAME);
+
+        const packageLockPath = path.join(appDir, 'package-lock.json');
+        if (!fs.existsSync(packageLockPath)) {
+            // Bun ignores the root name in bun.lock, so init leaves it as the template has it.
+            expect(fs.existsSync(path.join(appDir, 'bun.lock')), 'bun.lock should exist').to.be.true;
+            return;
+        }
+        const packageLock = JSON.parse(fs.readFileSync(packageLockPath, 'utf8'));
         expect(packageLock.name).to.equal(APP_NAME);
         expect(packageLock.packages[''].name).to.equal(APP_NAME);
     });
