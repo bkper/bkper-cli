@@ -111,7 +111,7 @@ export async function deployApp(options: DeployOptions = {}): Promise<void> {
     // 6. Validate bundle outputs exist
     if (!fs.existsSync(bundleDir) || !fs.existsSync(bundlePath)) {
         console.error(
-            "No build output found. Run your project's build script first (e.g. `npm run build`)."
+            "No build output found. Run your project's build script first."
         );
         process.exit(1);
     }

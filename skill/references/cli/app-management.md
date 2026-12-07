@@ -59,7 +59,7 @@ cd my-app
 
 `bkper app init <name>` creates and scaffolds `./<name>` using the same value as the app id. Run `bkper app init` with no name inside an existing empty or VCS-only directory to use the current folder name as the app id. Init validates the guidance markers in `AGENTS.md` and blocks scaffolding when they are missing, duplicated, malformed, nested, or out of order. It initializes Git on `main` when needed, but never stages, commits, pushes, syncs, or deploys.
 
-Init does not install dependencies or execute package lifecycle scripts. The current template uses Bun; enter the App directory and run `bun install` explicitly when ready.
+Init does not install dependencies or execute package lifecycle scripts. When ready, enter the App directory and follow the Development section of its `AGENTS.md`, which names the package manager and commands the template uses.
 
 Before specializing the App, the active coding agent must read the newly created `AGENTS.md` at the path printed by init. When its marker pairs are present:
 
@@ -79,10 +79,7 @@ Verify:
 
 ### 2. Develop
 
-```bash
-bun install
-npm run dev
-```
+Install dependencies and start the dev script as the Development section of the App's `AGENTS.md` shows.
 
 Verify:
 
@@ -93,9 +90,7 @@ Verify:
 
 ### 3. Build
 
-```bash
-npm run build
-```
+Run the App's build script, as its `AGENTS.md` shows.
 
 Verify:
 
@@ -111,7 +106,7 @@ Commit source before the first eligible managed sync:
 git add .
 git commit -m "Initial app"
 bkper app sync
-npm run build
+# run the App's build script
 bkper app deploy
 ```
 
@@ -139,7 +134,7 @@ webhookUrlDev: https://{appId}-preview.bkper.app/events
 Then build, sync metadata, and deploy to preview:
 
 ```bash
-npm run build
+# run the App's build script
 bkper app sync
 bkper app deploy --preview
 ```
@@ -170,7 +165,7 @@ bkper app init my-app
 cd my-app
 
 # Start the worker runtime (Miniflare + tunnel + file watching)
-# In your project, use "npm run dev" to run both Vite and the worker concurrently
+# In your project, the dev script runs both Vite and the worker concurrently
 bkper app dev
 
 # If your Vite dev server uses a non-default port, point ASSETS at it
@@ -180,7 +175,7 @@ bkper app dev --cp 5177
 # (normally http://localhost:5173), not the Worker/API URL.
 
 # Build the server Worker bundle
-# In your project, use "npm run build" to build both client (Vite) and worker
+# In your project, the build script builds both client (Vite) and worker
 bkper app build
 
 # Sync configuration and deploy to production
@@ -197,7 +192,7 @@ bkper app status
 bkper app status <appId>
 ```
 
-> **Note:** `bkper app dev` runs one local Worker runtime — Miniflare, file watching, and an optional Cloudflare tunnel to `/events` when the app subscribes to events. Miniflare is loaded from the app project's `devDependencies` so each app can keep its local Workers simulator aligned with its own code. The Vite client dev server is configured in the project's `vite.config.ts` and run separately. The project template composes both via `npm run dev` using `concurrently`. Open the printed `Open app` URL in your browser; the `Worker/API` URL is for `/api`, `/health`, `/openapi.json`, and events. If your Vite server uses a port other than `5173`, pass that port with `--cp, --client-port` so the local `ASSETS` binding can reach it. If needed, install Miniflare in the app root with `bun add -d miniflare` or `npm install -D miniflare`.
+> **Note:** `bkper app dev` runs one local Worker runtime — Miniflare, file watching, and an optional Cloudflare tunnel to `/events` when the app subscribes to events. Miniflare is loaded from the app project's `devDependencies` so each app can keep its local Workers simulator aligned with its own code. The Vite client dev server is configured in the project's `vite.config.ts` and run separately. The project template composes both in its dev script using `concurrently`. Open the printed `Open app` URL in your browser; the `Worker/API` URL is for `/api`, `/health`, `/openapi.json`, and events. If your Vite server uses a port other than `5173`, pass that port with `--cp, --client-port` so the local `ASSETS` binding can reach it. If needed, install Miniflare in the app root with `bun add -d miniflare` or `npm install -D miniflare`.
 
 > **Managed agent sandbox:** in Bkper's managed agent sandbox, `bkper app dev` needs no `bkper auth login`. The Worker's calls to the Bkper API and Bkper AI go out without the CLI's credentials (the sandbox adds its owner's), Bkper API calls go to the sandbox's own Bkper environment, and the client's `/auth/refresh` gets a placeholder token the sandbox replaces. The events tunnel is skipped there, since it cannot connect; test events on a deployed preview (`bkper app deploy --preview`).
 

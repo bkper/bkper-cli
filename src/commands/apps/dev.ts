@@ -39,7 +39,7 @@ export interface DevOptions {
  * Runs one Worker runtime (Miniflare), esbuild watch, and an optional tunnel to /events.
  *
  * Client tooling (Vite) is the template's responsibility — run it separately
- * via `vite dev` or the template's `npm run dev` script (which uses concurrently).
+ * via `vite dev` or the template's dev script (which uses concurrently).
  *
  * @param options - Dev command options
  */

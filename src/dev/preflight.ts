@@ -56,7 +56,7 @@ function hasSharedPackage(projectRoot: string): boolean {
  * Verifies: package.json exists, node_modules installed, TypeScript for shared package,
  * and optionally app-local Miniflare for local worker development.
  *
- * Client framework checks are the template's concern — handled by Vite/npm install.
+ * Client framework checks are the template's concern — handled by Vite and the template's install.
  */
 export function preflightDependencies(
     projectRoot: string,

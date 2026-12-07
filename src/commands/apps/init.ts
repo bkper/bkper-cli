@@ -428,9 +428,8 @@ export async function initApp(name?: string): Promise<void> {
     console.log(`
 Done! Dependencies were not installed.
 
-Developer setup (this scaffold uses npm):
-${enterProjectCommand}  npm install
-  npm run dev
+Developer setup:
+${enterProjectCommand}  Follow the Development section of AGENTS.md
 
 Agent handoff:
   - Active coding agent: read ${agentGuidancePath} before making changes
