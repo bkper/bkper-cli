@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+## [5.9.5] - 2026-12-07
+
 -   **App Development**
     -   Renamed `bkper app db query` to `bkper app db execute`, since it also writes on preview. The production database still only accepts reads
+    -   `bkper app init` no longer names a package manager: it points to the Development section of the new app's `AGENTS.md`, which lists the template's install and dev commands. The app docs name the template's scripts instead of npm commands
 
 ## [5.9.4] - 2026-12-04
 
