@@ -101,7 +101,7 @@ See the [Cloudflare KV documentation](https://developers.cloudflare.com/kv/) for
 
 ## SQL database
 
-Declare `DB` only when the app must query many records or keep a rule across several writes. See [App data](https://bkper.com/docs/platform/apps/quality.md#app-data).
+Declare `DB` for records with no place in a Book, when the app must query many of them or keep a rule across several writes. The Book stays the source of truth. See [App data](https://bkper.com/docs/platform/apps/quality.md#app-data).
 
 Apps that declare `DB` in `deployment.services` get a SQL database bound as `DB`, on the `WorkerEnv` service like KV. It is a [Cloudflare D1](https://developers.cloudflare.com/d1/) database, which speaks SQLite.
 
@@ -113,7 +113,7 @@ const { results } = yield* Effect.tryPromise(() =>
 ```
 
 - **Transactions** — D1 has no `BEGIN` or `COMMIT` and rejects them. Each statement, each `batch()`, and each migration file runs in its own transaction. See [Enforcing rules](#enforcing-rules).
-- **Amounts** — Store them as text, like the decimal strings Bkper returns, or as integers in the smallest unit. Never as `REAL`: floating point and JavaScript numbers lose precision.
+- **Amounts** — When a row keeps an amount copied from the Book, store it as text, like the decimal strings Bkper returns, or as integers in the smallest unit. Never as `REAL`: floating point and JavaScript numbers lose precision.
 - **Limits** — A query takes at most 100 bound parameters, so insert many rows in chunks. A `batch()` counts as one query. A database holds up to 10 GB. See [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
 
 ### Local database
@@ -162,14 +162,14 @@ const claimed = yield* Effect.tryPromise(() =>
 // claimed is null when the task was not open, so the API handler can answer 409.
 ```
 
-Several writes, an invoice can be approved only once:
+Several writes, a task can be signed off only once:
 
 ```sql
--- migrations/0003_create_approvals.sql
-CREATE TABLE approvals (
-    invoice_id TEXT PRIMARY KEY,
-    approved_by TEXT NOT NULL,
-    approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+-- migrations/0003_create_sign_offs.sql
+CREATE TABLE sign_offs (
+    task_id TEXT PRIMARY KEY,
+    signed_off_by TEXT NOT NULL,
+    signed_off_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
@@ -178,17 +178,17 @@ const env = yield* WorkerEnv;
 yield* Effect.tryPromise({
     try: () =>
         env.DB.batch([
-            env.DB.prepare('INSERT INTO approvals (invoice_id, approved_by) VALUES (?, ?)').bind(invoiceId, email),
-            env.DB.prepare("UPDATE invoices SET status = 'approved' WHERE id = ?").bind(invoiceId),
+            env.DB.prepare('INSERT INTO sign_offs (task_id, signed_off_by) VALUES (?, ?)').bind(taskId, email),
+            env.DB.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").bind(taskId),
         ]),
     catch: (cause) =>
         String(cause).includes('SQLITE_CONSTRAINT')
-            ? new ApprovalRejected({ invoiceId })
+            ? new SignOffRejected({ taskId })
             : new DatabaseFailed({ cause }),
 });
 ```
 
-A second approval violates the primary key, so the batch fails and the invoice is not updated again. D1 reports a broken constraint as `SQLITE_CONSTRAINT`, so only that becomes `ApprovalRejected`, which the API handler can map to a `409`. Any other failure stays an error.
+A second sign-off violates the primary key, so the batch fails and the task is not updated again. D1 reports a broken constraint as `SQLITE_CONSTRAINT`, so only that becomes `SignOffRejected`, which the API handler can map to a `409`. Any other failure stays an error.
 
 > **Caution: An UPDATE that matches no rows is not a failure**
 > It does not roll back the batch, and the other statements still apply. When a rule needs more than one write, guard it with a constraint or a trigger, not a conditional update.

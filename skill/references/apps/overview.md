@@ -51,7 +51,7 @@ OAuth is pre-configured. No client IDs, no redirect URIs, no consent screens to 
 Declare the services you need in [`bkper.yaml`](https://bkper.com/docs/platform/apps/configuration.md) and the platform provisions them:
 
 - **KV storage** — Key-value storage for technical state, such as caches. Access via `env.KV` from the template's `WorkerEnv` service.
-- **SQL database** — A D1 database per environment, with schema migrations applied on deploy. Access via `env.DB` from the `WorkerEnv` service.
+- **SQL database** — A D1 database per environment for records with no place in a Book, with schema migrations applied on deploy. The Book stays the source of truth. Access via `env.DB` from the `WorkerEnv` service.
 - **Secrets** — Securely stored environment variables. Set via `bkper app secrets put`, access via `env.SECRET_NAME`.
 
 ### Developer experience

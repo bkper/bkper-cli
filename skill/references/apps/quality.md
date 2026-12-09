@@ -26,18 +26,21 @@ Measure on a Book of realistic size and on a phone-class device and network, not
 Always:
 
 - Model financial activity as balanced resource movements between Accounts.
+- Design workflows around the Book: processes change its state, and its state changes start processes.
 - Keep calculations deterministic and cover financial behavior with focused unit tests.
 - Use canonical Bkper SDK and API types instead of recreating Bkper data structures.
 - Add meaning with properties before introducing new structural complexity.
 
 ## App data
 
+The Book is the source of truth. App storage complements it and never replaces it: it holds what has no place in a Book, or copies the app can rebuild from the Book. When they disagree, the Book wins.
+
 Keep each piece of data in the first place that fits:
 
 1. **The Book.** Movements are Transactions. Settings and meaning are properties of the Book, Accounts, Groups, or Transactions: people see and edit them in Bkper, and they follow the Book's sharing.
 2. **The URL.** What a person would reload or share, such as the selected item. See [Client state](#client-state).
 3. **KV** for technical state with no place in a Book, such as caches of outside data or deduplication. Key it with the Book ID and check access to that Book before using it.
-4. **The `DB` service** only when the app must query many records or keep a rule across several writes.
+4. **The `DB` service** for records with no place in a Book, when the app must query many of them or keep a rule across several writes.
 
 Credentials for outside services are [secrets](https://bkper.com/docs/platform/apps/deploying.md#setting-secrets), never app data.
 
