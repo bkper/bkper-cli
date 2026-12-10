@@ -89,10 +89,8 @@ export async function requireGitSourcePreflight(
             'DETACHED_HEAD',
             [
                 `${sourceLabel} requires an attached branch (detached HEAD is not allowed).`,
-                'Create or switch to a branch first, for example:',
-                '  git switch -c main',
-                'or:',
-                '  git switch -c rollback/<name> <commit>',
+                'Switch to main first:',
+                '  git switch main',
             ].join('\n')
         );
     }

@@ -110,7 +110,7 @@ bkper app sync
 bkper app deploy
 ```
 
-For a managed App, sync and deploy safely push the current committed branch. For an external App, both commands require a configured upstream containing the current clean commit and preserve direct local metadata and bundle upload behavior without changing remotes.
+For a managed App, sync and deploy safely push the current committed branch. Deploy accepts only the latest commit on `main`: each environment holds one deployment, so the Platform refuses any other branch or an older commit (`SOURCE_NOT_LATEST_MAIN`). For an external App, both commands require a configured upstream containing the current clean commit and preserve direct local metadata and bundle upload behavior without changing remotes.
 
 Verify:
 
@@ -229,6 +229,7 @@ Every sync and deploy requires an attached branch, committed `HEAD`, a clean tre
 | `bkper.yaml` below Git root | Keep the monorepo/external workflow; managed monorepos are not supported. |
 | No commits | Review, then run `git add .` and `git commit -m "Initial app"`. |
 | Detached `HEAD` | Attach a branch with `git switch -c <branch>`; use `main` for first activation. |
+| Deploy refused with `SOURCE_NOT_LATEST_MAIN` | Merge the work into `main`, run `git switch main && git pull --ff-only`, build, and deploy again. |
 | First activation is not on `main` | Switch to the existing `main` branch. The CLI does not rename or rewrite branches. |
 | Staged changes | Inspect `git diff --cached`; commit them or intentionally unstage them before retrying. |
 | Modified tracked files | Inspect `git diff`; commit or intentionally restore them before retrying. |
@@ -244,17 +245,17 @@ Every sync and deploy requires an attached branch, committed `HEAD`, a clean tre
 
 ## Roll back a managed deployment
 
-There is no hidden rollback ref, retained build archive, or automatic rollback API. Create an ordinary attached rollback branch at the selected committed source, build locally, and deploy explicitly:
+Each environment holds one deployment, and the Platform deploys Bkper-managed source only from the latest commit on `main`. Return to earlier code as a new commit on `main`, then deploy it like any change:
 
 ```bash
-git switch -c rollback/<name> <older-commit>
+git switch main
+git pull --ff-only
+git revert <bad-commit>
 bun run build
 bkper app deploy --preview
-# verify, then optionally deploy production
+# verify, then deploy production
 bkper app deploy
 ```
-
-The rollback branch is pushed normally. Preview remains optional; production does not require promotion from preview.
 
 `bkper app undeploy` removes only the selected runtime and optional runtime data. It never deletes managed source.
 
