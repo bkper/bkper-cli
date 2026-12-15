@@ -63,6 +63,15 @@ function getReferenceLinks(content: string): string[] {
     );
 }
 
+function getRoutingLines(content: string): Map<string, string> {
+    return new Map(
+        Array.from(
+            content.matchAll(/^- `(?:references\/)?([A-Za-z0-9-/]+\.md)` — (.+)$/gm),
+            match => [match[1], match[2]] as const
+        )
+    );
+}
+
 function getIndexedReferencePaths(content: string): string[] {
     return Array.from(content.matchAll(/`([A-Za-z0-9-/]+\.md)`/g))
         .map(match => match[1])
@@ -111,6 +120,16 @@ describe('external agent skill', function () {
         expect(linkedDocs.has('index.md')).to.equal(false);
         for (const doc of referenceDocs) {
             expect(linkedDocs.has(doc), `${doc} should be linked from SKILL.md`).to.equal(true);
+        }
+    });
+
+    it('should route each indexed doc in SKILL.md with the same words as the index', async function () {
+        const indexLines = getRoutingLines(await readFile(referencesIndexPath, 'utf8'));
+        const skillLines = getRoutingLines(await readFile(skillPath, 'utf8'));
+
+        expect(indexLines.size).to.be.greaterThan(0);
+        for (const [doc, description] of indexLines) {
+            expect(skillLines.get(doc), doc).to.equal(description);
         }
     });
 
