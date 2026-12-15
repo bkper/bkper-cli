@@ -73,16 +73,18 @@ interface ToolPromptContribution {
 
 /**
  * Pi exports codemode only as an extension factory, not its tool definition, so the snippet
- * and guidelines are read from the definition the factory registers. The factory calls nothing
- * but registerTool while registering; settings and session entries are read later, in closures.
+ * and guidelines are read from the definition the factory registers. While registering, the
+ * factory calls only registerTool and on; settings and session entries are read later, in
+ * closures. Its before_agent_start hook adds the `codemode` section in the real session.
  */
 function getCodemodePromptContribution(): ToolPromptContribution {
     const contribution: ToolPromptContribution = { guidelines: [] };
-    const registrar: Pick<ExtensionAPI, 'registerTool'> = {
+    const registrar: Pick<ExtensionAPI, 'registerTool' | 'on'> = {
         registerTool: tool => {
             contribution.snippet = normalizePromptSnippet(tool.promptSnippet);
             contribution.guidelines = normalizePromptGuidelines(tool.promptGuidelines);
         },
+        on: () => () => undefined,
     };
     void createCodemodeExtension()(registrar as ExtensionAPI);
     return contribution;

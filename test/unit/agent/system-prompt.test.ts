@@ -34,11 +34,12 @@ describe('agent system prompt', function () {
     it("carries Pi's own codemode snippet and guidelines when codemode is selected", function () {
         let snippet: string | undefined;
         let guidelines: string[] = [];
-        const registrar: Pick<ExtensionAPI, 'registerTool'> = {
+        const registrar: Pick<ExtensionAPI, 'registerTool' | 'on'> = {
             registerTool: tool => {
                 snippet = tool.promptSnippet;
                 guidelines = tool.promptGuidelines ?? [];
             },
+            on: () => () => undefined,
         };
         createCodemodeExtension()(registrar as ExtensionAPI);
 

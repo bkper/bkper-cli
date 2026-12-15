@@ -58,8 +58,8 @@ describe('Bkper agent built-in extensions', function () {
             'session_start',
             'session_start',
         ]);
-        // Only MCP owns a preflight hook; no accounting loader or load marker remains.
-        expect(registeredEvents.filter(event => event === 'before_agent_start')).to.have.length(1);
+        // Only Pi's MCP and codemode own preflight hooks; no accounting loader or load marker remains.
+        expect(registeredEvents.filter(event => event === 'before_agent_start')).to.have.length(2);
         expect(registeredEvents).to.not.include('message_start');
     });
 
