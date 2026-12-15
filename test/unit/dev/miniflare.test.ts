@@ -25,6 +25,7 @@ describe('Miniflare Integration', function () {
     const fetchExternalWorkerPath = path.join(fixturesDir, 'fetch-external.ts');
     const headersWorkerPath = path.join(fixturesDir, 'headers.ts');
     const withD1WorkerPath = path.join(fixturesDir, 'with-d1.ts');
+    const withR2WorkerPath = path.join(fixturesDir, 'with-r2.ts');
 
     // Track Miniflare instance for cleanup
     let mf: Miniflare | null = null;
@@ -272,6 +273,55 @@ describe('Miniflare Integration', function () {
             const response = await fetch(`http://localhost:${testPort}/`);
 
             expect(await response.json()).to.deep.equal(['before-reload']);
+        });
+    });
+
+    describe('local R2', function () {
+        let r2PersistPath: string;
+
+        beforeEach(function () {
+            r2PersistPath = fs.mkdtempSync(path.join(os.tmpdir(), 'bkper-dev-r2-'));
+        });
+
+        afterEach(function () {
+            fs.rmSync(r2PersistPath, { recursive: true, force: true });
+        });
+
+        it('should serve BUCKET objects persisted across restarts', async function () {
+            mf = await createWorkerServer(withR2WorkerPath, {
+                port: testPort,
+                r2Buckets: ['BUCKET'],
+                r2PersistPath,
+            });
+            await fetch(`http://localhost:${testPort}/?key=a.txt`, { method: 'PUT', body: 'kept' });
+            await stopWorkerServer(mf);
+            mf = null;
+
+            mf = await createWorkerServer(withR2WorkerPath, {
+                port: testPort,
+                r2Buckets: ['BUCKET'],
+                r2PersistPath,
+            });
+            const response = await fetch(`http://localhost:${testPort}/?key=a.txt`);
+
+            expect(await response.text()).to.equal('kept');
+        });
+
+        it('should keep the BUCKET binding across hot reloads', async function () {
+            mf = await createWorkerServer(withR2WorkerPath, {
+                port: testPort,
+                r2Buckets: ['BUCKET'],
+                r2PersistPath,
+            });
+            await fetch(`http://localhost:${testPort}/?key=b.txt`, {
+                method: 'PUT',
+                body: 'before-reload',
+            });
+
+            await reloadWorker(mf, withR2WorkerPath);
+            const response = await fetch(`http://localhost:${testPort}/?key=b.txt`);
+
+            expect(await response.text()).to.equal('before-reload');
         });
     });
 

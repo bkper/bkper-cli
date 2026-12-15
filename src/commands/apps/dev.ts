@@ -276,6 +276,7 @@ export async function dev(options: DevOptions = {}): Promise<void> {
         port: serverPort,
         kvNamespaces: deployConfig.services?.includes('KV') ? ['KV'] : [],
         d1Databases: hasDatabase ? ['DB'] : [],
+        r2Buckets: deployConfig.services?.includes('BUCKET') ? ['BUCKET'] : [],
         vars: devVars,
         compatibilityDate: deployConfig.compatibilityDate,
         persist: true,

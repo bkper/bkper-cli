@@ -13,6 +13,7 @@ import type {
     DeployOptions,
     Environment,
     SourceDeploymentConfig,
+    UndeployResult,
 } from './types.js';
 
 interface StatusPlatformClient {
@@ -49,6 +50,7 @@ interface PlatformDeployMetadata {
     bindings?: {
         kv_namespaces?: Array<{ binding: string }>;
         d1_databases?: Array<{ binding: 'DB' }>;
+        r2_buckets?: Array<{ binding: 'BUCKET' }>;
     };
     compatibility_date?: string;
     source?: DeploySourceMetadata;
@@ -293,6 +295,9 @@ export function buildPlatformDeployMetadata(
     if (hasDatabase(deploymentConfig)) {
         metadata.bindings = { ...metadata.bindings, d1_databases: [{ binding: 'DB' }] };
     }
+    if (deploymentConfig.services?.includes('BUCKET')) {
+        metadata.bindings = { ...metadata.bindings, r2_buckets: [{ binding: 'BUCKET' }] };
+    }
 
     if (deploymentConfig.compatibilityDate) {
         metadata.compatibility_date = deploymentConfig.compatibilityDate;
@@ -412,9 +417,24 @@ export async function undeployApp(options: DeployOptions = {}): Promise<void> {
         process.exit(1);
     }
 
+    renderUndeployResult(data, env);
+}
+
+export function renderUndeployResult(result: UndeployResult, env: Environment): void {
     console.log(`\nRemoved app from ${env}`);
-    if (options.deleteData) {
+    if (!result.dataDeleted) {
+        return;
+    }
+    const kept = result.keptBindings ?? [];
+    if (kept.length === 0) {
         console.log('All associated data has been permanently deleted.');
+        return;
+    }
+    console.log(`Associated data has been permanently deleted, except ${kept.join(', ')}.`);
+    for (const binding of kept) {
+        console.log(
+            `  Kept ${binding} because it still has files. A later deploy binds it again.`
+        );
     }
 }
 

@@ -541,6 +541,7 @@ deployment:
     services:
         - KV # Key-value storage
         - DB # SQL database (Cloudflare D1) bound as env.DB; schema from migrations/*.sql
+        - BUCKET # Private file storage (Cloudflare R2) bound as env.BUCKET
 
     # Secret names managed with bkper app secrets
     secrets:
@@ -602,7 +603,7 @@ Inside the interactive agent:
     -   `--status-code <code>` - Filter by HTTP status code
 -   `app undeploy` - Remove app from platform
     -   `-p, --preview` - Remove from preview environment
-    -   `--delete-data` - Permanently delete all associated data (requires confirmation)
+    -   `--delete-data` - Permanently delete all associated data (requires confirmation). A `BUCKET` that still has files is kept, and a later deploy binds it again
     -   `--force` - Skip confirmation prompts (use with `--delete-data` for automation)
 -   `app dev` - Start the worker runtime for local development
     -   `--sp, --server-port <port>` - Server simulation port (default: `8787`)

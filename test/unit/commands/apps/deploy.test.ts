@@ -100,6 +100,47 @@ describe('CLI - apps undeploy Command', function () {
         });
     });
 
+    describe('renderUndeployResult', function () {
+        let renderUndeployResult: typeof import('../../../../src/commands/apps/deploy.js').renderUndeployResult;
+
+        before(async function () {
+            renderUndeployResult = (await import('../../../../src/commands/apps/deploy.js'))
+                .renderUndeployResult;
+        });
+
+        const removed = {
+            success: true as const,
+            message: "App 'test-app' removed from production",
+            namespace: 'bkper-apps-prod',
+            scriptName: 'test-app',
+        };
+
+        it('should report all data deleted when nothing was kept', function () {
+            renderUndeployResult({ ...removed, dataDeleted: true }, 'production');
+
+            expect(consoleOutput.join('\n')).to.include('All associated data has been permanently deleted.');
+        });
+
+        it('should report a bucket kept because it still has files', function () {
+            renderUndeployResult(
+                { ...removed, dataDeleted: true, deletedBindings: ['KV'], keptBindings: ['BUCKET'] },
+                'production'
+            );
+            const output = consoleOutput.join('\n');
+
+            expect(output).not.to.include('All associated data has been permanently deleted.');
+            expect(output).to.include('BUCKET');
+            expect(output).to.include('still has files');
+        });
+
+        it('should not mention deleted data when data was not deleted', function () {
+            renderUndeployResult(removed, 'preview');
+
+            expect(consoleOutput.join('\n')).to.include('Removed app from preview');
+            expect(consoleOutput.join('\n')).not.to.include('deleted');
+        });
+    });
+
     describe('Function exports', function () {
         it('should export undeployApp function', function () {
             expect(undeployApp).to.be.a('function');

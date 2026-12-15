@@ -1346,7 +1346,7 @@ export interface paths {
         put?: never;
         /**
          * Deploy app script
-         * @description Explicitly uploads an existing local bundle to Cloudflare Workers for Platforms; this endpoint never builds from Git and Git pushes never deploy. When Platform observes managed source, metadata must declare a full commit SHA and attached branch. Platform verifies that exact commit in its linked repository before upload, but does not claim that the local bundle was reproducibly built from it. External Apps retain source-less direct uploads. The multipart field `migrations` (JSON `[{ name, sql }]`, plain `*.sql` names, unique, requires the D1 binding DB) carries D1 schema migrations: pending ones are applied in name order, each as one query recorded in the Wrangler `d1_migrations` table, after binding provisioning and before any upload; the first failure stops the deploy with 422 MIGRATION_FAILED and nothing is uploaded.
+         * @description Explicitly uploads an existing local bundle to Cloudflare Workers for Platforms; this endpoint never builds from Git and Git pushes never deploy. When Platform observes managed source, metadata must declare a full commit SHA and attached branch. Platform verifies that exact commit in its linked repository before upload, and accepts only the latest commit on `main` (else 409 `SOURCE_NOT_LATEST_MAIN`), since each environment holds one deployment, but does not claim that the local bundle was reproducibly built from it. External Apps retain source-less direct uploads. The multipart field `migrations` (JSON `[{ name, sql }]`, plain `*.sql` names, unique, requires the D1 binding DB) carries D1 schema migrations: pending ones are applied in name order, each as one query recorded in the Wrangler `d1_migrations` table, after binding provisioning and before any upload; the first failure stops the deploy with 422 MIGRATION_FAILED and nothing is uploaded.
          */
         post: {
             parameters: {
@@ -1531,7 +1531,7 @@ export interface paths {
                 query?: {
                     /** @description Target environment */
                     env?: "production" | "preview";
-                    /** @description Also delete associated resources (KV namespaces, D1 databases) */
+                    /** @description Also delete associated resources (KV namespaces, D1 databases, the R2 bucket when empty) */
                     deleteData?: boolean | null;
                 };
                 header?: never;
@@ -4686,6 +4686,13 @@ export interface components {
             dataDeleted?: boolean;
             /** @description Names of deleted bindings */
             deletedBindings?: string[];
+            /**
+             * @description Names of bindings kept with their data: an R2 bucket that is not empty is never deleted, and a later deploy binds it again
+             * @example [
+             *       "BUCKET"
+             *     ]
+             */
+            keptBindings?: string[];
         };
         AppStatus: {
             appId: string;

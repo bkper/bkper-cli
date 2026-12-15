@@ -64,6 +64,19 @@ describe('Types Generation Module', function () {
             expect(result).not.to.include('D1Database');
         });
 
+        it('should generate a typed BUCKET binding when BUCKET is declared', function () {
+            const result = generateEnvTypes({ services: ['BUCKET'] });
+
+            expect(result).to.include('BUCKET: R2Bucket;');
+            expect(result).to.include('interface R2Bucket');
+        });
+
+        it('should not include R2 types when BUCKET is not declared', function () {
+            const result = generateEnvTypes({ services: ['KV', 'DB'] });
+
+            expect(result).not.to.include('R2Bucket');
+        });
+
         it('should not treat D1 as the name of the DB service', function () {
             const result = generateEnvTypes({ services: ['D1'] });
 

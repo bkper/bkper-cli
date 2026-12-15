@@ -87,6 +87,75 @@ interface D1ExecResult {
 `;
 
 /**
+ * R2 types as a constant for inline generation (no @cloudflare/workers-types dependency)
+ */
+const R2_TYPES = `
+interface R2Bucket {
+  head(key: string): Promise<R2Object | null>;
+  get(key: string, options?: R2GetOptions): Promise<R2ObjectBody | null>;
+  put(
+    key: string,
+    value: ReadableStream | ArrayBuffer | ArrayBufferView | string | null | Blob,
+    options?: R2PutOptions
+  ): Promise<R2Object>;
+  delete(keys: string | string[]): Promise<void>;
+  list(options?: R2ListOptions): Promise<R2Objects>;
+}
+
+interface R2Object {
+  readonly key: string;
+  readonly version: string;
+  readonly size: number;
+  readonly etag: string;
+  readonly httpEtag: string;
+  readonly uploaded: Date;
+  readonly httpMetadata?: R2HTTPMetadata;
+  readonly customMetadata?: Record<string, string>;
+  writeHttpMetadata(headers: Headers): void;
+}
+
+interface R2ObjectBody extends R2Object {
+  readonly body: ReadableStream;
+  readonly bodyUsed: boolean;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  text(): Promise<string>;
+  json<T>(): Promise<T>;
+  blob(): Promise<Blob>;
+}
+
+interface R2HTTPMetadata {
+  contentType?: string;
+  contentLanguage?: string;
+  contentDisposition?: string;
+  contentEncoding?: string;
+  cacheControl?: string;
+  cacheExpiry?: Date;
+}
+
+interface R2GetOptions {
+  range?: { offset: number; length?: number } | { offset?: number; length: number } | { suffix: number };
+}
+
+interface R2PutOptions {
+  httpMetadata?: R2HTTPMetadata | Headers;
+  customMetadata?: Record<string, string>;
+}
+
+interface R2ListOptions {
+  limit?: number;
+  prefix?: string;
+  cursor?: string;
+  delimiter?: string;
+  startAfter?: string;
+}
+
+type R2Objects = {
+  objects: R2Object[];
+  delimitedPrefixes: string[];
+} & ({ truncated: true; cursor: string } | { truncated: false });
+`;
+
+/**
  * Assets binding type comment - no separate interface needed
  * ASSETS uses inline type { fetch: typeof fetch } matching Cloudflare's definition
  */
@@ -96,7 +165,7 @@ interface D1ExecResult {
  * - Services become typed bindings (e.g., KV: KVNamespace)
  * - Secrets become string properties
  * - ASSETS binding added when static assets are configured
- * - Includes inline KV and D1 types (no @cloudflare/workers-types dependency)
+ * - Includes inline KV, D1 and R2 types (no @cloudflare/workers-types dependency)
  *
  * @param config - Deployment configuration with services and secrets
  * @returns Generated TypeScript declaration content
@@ -114,6 +183,7 @@ export function generateEnvTypes(config: DeploymentConfig): string {
     const hasSecrets = config.secrets && config.secrets.length > 0;
     const hasKV = config.services?.includes('KV');
     const hasDatabase = config.services?.includes('DB');
+    const hasBucket = config.services?.includes('BUCKET');
     const hasStaticAssets = config.hasStaticAssets === true;
 
     // Add services section
@@ -124,6 +194,8 @@ export function generateEnvTypes(config: DeploymentConfig): string {
                 lines.push('  KV: KVNamespace;');
             } else if (service === 'DB') {
                 lines.push('  DB: D1Database;');
+            } else if (service === 'BUCKET') {
+                lines.push('  BUCKET: R2Bucket;');
             }
             // Add more services as needed
         }
@@ -162,6 +234,12 @@ export function generateEnvTypes(config: DeploymentConfig): string {
         lines.push('');
         lines.push('// D1 types (inline, no external dependency)');
         lines.push(D1_TYPES.trim());
+    }
+
+    if (hasBucket) {
+        lines.push('');
+        lines.push('// R2 types (inline, no external dependency)');
+        lines.push(R2_TYPES.trim());
     }
 
     return lines.join('\n') + '\n';

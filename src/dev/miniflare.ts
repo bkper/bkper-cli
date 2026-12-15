@@ -16,6 +16,8 @@ export interface WorkerServerOptions {
     persist?: boolean;
     persistPath?: string;
     d1PersistPath?: string;
+    r2Buckets?: string[];
+    r2PersistPath?: string;
     assetsService?: LocalAssetsService;
     outboundService?: LocalOutboundService;
     clientOrigin?: string;
@@ -35,6 +37,8 @@ interface BaseConfig {
     kvPersist?: string;
     d1Databases?: Record<string, string>;
     d1Persist?: string;
+    r2Buckets?: Record<string, string>;
+    r2Persist?: string;
     bindings?: Record<string, string>;
     serviceBindings?: Record<string, LocalAssetsService>;
     outboundService?: LocalOutboundService;
@@ -55,6 +59,7 @@ interface WorkerModule {
 }
 
 const DEFAULT_D1_PERSIST_PATH = './.mf/d1';
+const DEFAULT_R2_PERSIST_PATH = './.mf/r2';
 
 function localResourceIds(bindingNames: string[] | undefined): Record<string, string> | undefined {
     return bindingNames?.reduce(
@@ -261,6 +266,13 @@ export async function createWorkerServer(
         d1Persist:
             options.persist !== false
                 ? options.d1PersistPath ?? DEFAULT_D1_PERSIST_PATH
+                : undefined,
+
+        // R2 buckets - ["BUCKET"] -> { BUCKET: "bucket-local" }, persisted like KV
+        r2Buckets: localResourceIds(options.r2Buckets),
+        r2Persist:
+            options.persist !== false
+                ? options.r2PersistPath ?? DEFAULT_R2_PERSIST_PATH
                 : undefined,
 
         // Environment variables and secrets

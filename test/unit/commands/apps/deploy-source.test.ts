@@ -100,6 +100,34 @@ describe('CLI - apps deploy source paths', function () {
             },
         });
     });
+
+    it('should bind the BUCKET service as an R2 bucket', function () {
+        const metadata = buildPlatformDeployMetadata({
+            server: 'server/src/index.ts',
+            services: ['BUCKET'],
+        });
+
+        expect(metadata).to.deep.equal({
+            bindings: {
+                r2_buckets: [{ binding: 'BUCKET' }],
+            },
+        });
+    });
+
+    it('should bind the BUCKET service alongside KV and DB', function () {
+        const metadata = buildPlatformDeployMetadata({
+            server: 'server/src/index.ts',
+            services: ['KV', 'DB', 'BUCKET'],
+        });
+
+        expect(metadata).to.deep.equal({
+            bindings: {
+                kv_namespaces: [{ binding: 'KV' }],
+                d1_databases: [{ binding: 'DB' }],
+                r2_buckets: [{ binding: 'BUCKET' }],
+            },
+        });
+    });
 });
 
 describe('CLI - apps deploy D1 migrations', function () {
