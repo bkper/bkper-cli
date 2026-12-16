@@ -76,7 +76,7 @@ Source storage and app deployment are separate operations. Apps without a Git re
 
 An ordinary Git push never deploys. `bkper app deploy` also does not run a build, so build locally before deploying the result you intend to release. The CLI verifies the stored source commit but does not prove that the local `dist/` output was built from it.
 
-Managed sync and deploy require a clean, committed working tree and use fast-forward safety checks. External sync and deploy require the current branch to track an upstream containing the current clean commit. The CLI does not automatically commit, merge, rebase, force-push, reset, discard files, choose an external remote, or push to an external provider.
+Managed sync and deploy require a clean, committed working tree and use fast-forward safety checks. Managed deploy accepts only the latest commit on `main`. External sync and deploy require the current branch to track an upstream containing the current clean commit. The CLI does not automatically commit, merge, rebase, force-push, reset, discard files, choose an external remote, or push to an external provider.
 
 ## External Git and monorepos
 

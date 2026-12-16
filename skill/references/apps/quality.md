@@ -41,10 +41,11 @@ Keep each piece of data in the first place that fits:
 2. **The URL.** What a person would reload or share, such as the selected item. See [Client state](#client-state).
 3. **KV** for technical state with no place in a Book, such as caches of outside data or deduplication. Key it with the Book ID and check access to that Book before using it.
 4. **The `DB` service** for records with no place in a Book, when the app must query many of them or keep a rule across several writes.
+5. **The `BUCKET` service** for files with no place in a Book, such as evidence PDFs. Key each file with the Book ID and check access to that Book before using it.
 
 Credentials for outside services are [secrets](https://bkper.com/docs/platform/apps/deploying.md#setting-secrets), never app data.
 
-Declaring KV or `DB` is a deliberate change, made when the app needs it.
+Declaring KV, `DB`, or `BUCKET` is a deliberate change, made when the app needs it.
 
 ## User interface
 

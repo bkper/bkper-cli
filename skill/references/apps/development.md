@@ -196,9 +196,38 @@ A second sign-off violates the primary key, so the batch fails and the task is n
 
 The database belongs to the app, like KV. The app's own code decides which rows each user or Book can read and change, for example by storing the Book ID with each row and checking access before every query. See [App Security](https://bkper.com/docs/platform/apps/security.md) for authorization checks.
 
+## File storage
+
+Declare `BUCKET` for files with no place in a Book, such as evidence PDFs. See [App data](https://bkper.com/docs/platform/apps/quality.md#app-data).
+
+Apps that declare `BUCKET` in `deployment.services` get a private bucket bound as `BUCKET`, on the `WorkerEnv` service like KV. It is a [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket.
+
+```ts
+const env = yield* WorkerEnv;
+const key = `${bookId}/${fileId}.pdf`;
+
+// Write
+yield* Effect.tryPromise(() =>
+    env.BUCKET.put(key, file, { httpMetadata: { contentType: 'application/pdf' } }),
+);
+
+// Read: null when no file has that key
+const object = yield* Effect.tryPromise(() => env.BUCKET.get(key));
+```
+
+- **Keys** — Make each key on the server, from the Book ID and an ID the app generates, never from the uploaded file's name. A key holds up to 1,024 bytes.
+- **Uploads** — Files reach the bucket through the Worker, up to 100 MB per request. Pass the request body to `put` as a stream instead of reading the whole file first: a Worker has 128 MB of memory. One key takes at most one write per second.
+- **Downloads** — The bucket has no public URL. Serve each file from an `/api/*` route that checks the user may read it, then returns its body with `Cache-Control: private, no-store`, so browsers keep no copy once access ends.
+- **Records** — When a database row refers to a file, write the file first and the row after, so no row points to a missing file.
+- **Types** — `env.d.ts` types `head`, `get`, `put`, `delete`, and `list`.
+
+`bkper app dev` runs a local bucket that persists in the `.mf/r2/` directory, so files survive restarts. It does not enforce the upload limit: check large files on preview. See [Limits](https://bkper.com/docs/platform/apps/deploying.md#limits).
+
+The bucket belongs to the app, like KV. Key each file with the Book ID and check access to that Book before every read or write. See [App Security](https://bkper.com/docs/platform/apps/security.md) for authorization checks.
+
 ## Type generation
 
-The `env.d.ts` file provides TypeScript types for the Worker environment — KV bindings, the `DB` database, secrets, and other platform services. It's auto-generated based on your `bkper.yaml` configuration and checked into version control.
+The `env.d.ts` file provides TypeScript types for the Worker environment — KV bindings, the `DB` database, the `BUCKET` bucket, secrets, and other platform services. It's auto-generated based on your `bkper.yaml` configuration and checked into version control.
 
 Rebuild it after changing services or secrets in `bkper.yaml`:
 

@@ -4,6 +4,8 @@
 
 Sync and deployment require an attached, clean, committed Git branch whose current commit is stored remotely. Bkper-managed private Git is recommended. Apps without Git receive actionable initialization and managed-sync instructions from the CLI; external repositories must configure and push the current branch to its intended upstream.
 
+A Bkper-managed App deploys only the latest commit on `main`. Each environment holds one deployment, so deploying another branch or an older commit would replace work that is on `main`. To return to earlier code, revert it on `main` and deploy again.
+
 Run the template's deterministic checks, its `check` script, before releasing.
 
 1. **Build** — Compile your code
@@ -72,9 +74,20 @@ OpenAPI spec: https://{appId}-preview.bkper.app/openapi.json
 Events:       https://{appId}-preview.bkper.app/events
 ```
 
-Preview has its own secrets, KV storage, and database, independent from production.
+Preview has its own secrets, KV storage, database, and bucket, independent from production.
 
 There is one app deployment per environment. `/events` is handled by the same Worker as the client assets and `/api/*` routes.
+
+## Browser caching
+
+Browsers keep an app's built JavaScript and CSS for a year, so pages load without checking them again. This applies to a file when:
+
+- It is under `/assets/`.
+- It is named like Vite's default build output: `name-<8-character hash>.js` or `.css`, such as `index-BZ1G92Ym.js`.
+
+Every other file is checked on each load, including `index.html`, so a new deploy reaches users on their next load. A cached file never changes: when its content changes, Vite gives it a new name.
+
+Keep `/assets/` for the build output. Put files that may change under the same name elsewhere, such as `/images/`.
 
 ## Secrets management
 
@@ -156,7 +169,31 @@ deployment:
 The platform creates one database per environment at its first deploy, and the app reads it as `env.DB` from the `WorkerEnv` service. See [SQL database](https://bkper.com/docs/platform/apps/development.md#sql-database) for the schema, local development, and writing rules.
 
 - **Location** — The database is created near the machine running that first deploy: your computer, or your CI. Deploys from South America create it in Eastern North America, since D1 has no South American location. The location never changes afterwards.
-- **Smart Placement** — The platform runs app Workers with Cloudflare Smart Placement, so your server code can run near its database instead of near each user.
+- **Placement** — The platform runs the app's Worker in its database's region, so server code runs next to its data instead of near each user. Apps without a database run with Cloudflare Smart Placement.
+
+### File storage
+
+Declare `BUCKET` in `bkper.yaml`:
+
+```yaml
+deployment:
+    services:
+        - BUCKET
+```
+
+The platform creates one bucket per environment at the first deploy that declares it, and the app reaches it as `env.BUCKET` from the `WorkerEnv` service. See [File storage](https://bkper.com/docs/platform/apps/development.md#file-storage) for reading and writing files.
+
+- **Private** — The bucket has no public URL. Only the app's Worker reaches it, and serves each download to the users it allows.
+- **Location** — When the app has a database, the platform asks for the bucket in the database's region. Otherwise it asks for the region nearest the machine running that deploy, as for a new database. Cloudflare takes this as a preference, not a guarantee. The location never changes afterwards.
+- **Undeploy** — Undeploying keeps the bucket. `--delete-data` deletes it only when it is empty. A bucket that still has files is kept, and a later deploy binds it again:
+
+```txt
+Removed app from production
+Associated data has been permanently deleted, except BUCKET.
+  Kept BUCKET because it still has files. A later deploy binds it again.
+```
+
+A deleted bucket's name is freed a few minutes later. A deploy in the meantime fails and asks you to deploy again in a few minutes.
 
 ## Database migrations
 
@@ -232,6 +269,22 @@ bkper app undeploy --delete-data
 # Delete the preview app and its data
 bkper app undeploy --preview --delete-data
 ```
+
+## Limits
+
+| Limit                                                         | Value        |
+| ------------------------------------------------------------- | ------------ |
+| Worker bundle                                                 | 10 MB        |
+| Request body, such as an upload                               | 100 MB       |
+| Worker memory                                                 | 128 MB       |
+| CPU time per request                                          | 30 seconds   |
+| Calls per request to outside services, KV, `DB`, and `BUCKET` | 10,000       |
+| Database size                                                 | 10 GB        |
+| File key in `BUCKET`                                          | 1,024 bytes  |
+| Custom metadata per file                                      | 8 KB         |
+| Writes to the same file key                                   | 1 per second |
+
+Memory is shared by the requests one Worker instance serves at once, so stream large bodies instead of reading them whole. `bkper app dev` does not enforce most of these limits: check large files and heavy requests on preview.
 
 ## Deployment status
 

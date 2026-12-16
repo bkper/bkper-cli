@@ -189,9 +189,10 @@ See [Building & Deploying](https://bkper.com/docs/platform/apps/deploying.md) fo
 
 Each service is named for what it does and bound under that same name. Its type in `env.d.ts` names the Cloudflare product behind it:
 
-| Service | Binding  | Type          | Cloudflare product                                        |
-| ------- | -------- | ------------- | --------------------------------------------------------- |
-| `KV`    | `env.KV` | `KVNamespace` | [Workers KV](https://developers.cloudflare.com/kv/)        |
-| `DB`    | `env.DB` | `D1Database`  | [D1](https://developers.cloudflare.com/d1/), a SQL database |
+| Service  | Binding      | Type          | Cloudflare product                                          |
+| -------- | ------------ | ------------- | ----------------------------------------------------------- |
+| `KV`     | `env.KV`     | `KVNamespace` | [Workers KV](https://developers.cloudflare.com/kv/)         |
+| `DB`     | `env.DB`     | `D1Database`  | [D1](https://developers.cloudflare.com/d1/), a SQL database |
+| `BUCKET` | `env.BUCKET` | `R2Bucket`    | [R2](https://developers.cloudflare.com/r2/), object storage |
 
 Durable Objects are not supported in app Workers.

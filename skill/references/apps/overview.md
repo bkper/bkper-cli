@@ -52,6 +52,7 @@ Declare the services you need in [`bkper.yaml`](https://bkper.com/docs/platform/
 
 - **KV storage** — Key-value storage for technical state, such as caches. Access via `env.KV` from the template's `WorkerEnv` service.
 - **SQL database** — A D1 database per environment for records with no place in a Book, with schema migrations applied on deploy. The Book stays the source of truth. Access via `env.DB` from the `WorkerEnv` service.
+- **File storage** — A private R2 bucket per environment for files with no place in a Book, such as PDFs. Only the app's Worker reaches it. Access via `env.BUCKET` from the `WorkerEnv` service.
 - **Secrets** — Securely stored environment variables. Set via `bkper app secrets put`, access via `env.SECRET_NAME`.
 
 ### Developer experience
@@ -85,6 +86,7 @@ Without the platform, creating a Bkper app with a UI, event handling, and authen
 | **Secrets**              | Set up a secrets manager, configure access                                                       | `bkper app secrets put`                         |
 | **KV storage**           | Deploy Redis/Memcached, manage connections                                                       | Declare `KV` in `bkper.yaml`                    |
 | **SQL database**         | Provision a database, run migrations, manage backups                                             | Declare `DB` in `bkper.yaml`                    |
+| **File storage**         | Provision a private bucket, manage its access keys                                               | Declare `BUCKET` in `bkper.yaml`                |
 | **Preview environments** | Build a staging pipeline                                                                         | `bkper app deploy --preview`                    |
 | **Shared app source**    | Operate a separate private Git host                                                              | Managed source for app developers and agents    |
 | **AI models**            | Open provider accounts, manage API keys, pay separate bills                                      | AI gateway with the included Bkper AI allowance |
