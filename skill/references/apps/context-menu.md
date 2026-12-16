@@ -25,10 +25,10 @@ menuUrl: https://my-app.bkper.app?bookId=${book.id}&query=${transactions.query}
 When the user clicks the menu item, the URL expressions `${xxxx}` are replaced with contextual information from the Book:
 
 ```
-https://my-app.bkper.app?bookId=abc123&query=account:Sales
+https://my-app.bkper.app?bookId=abc123&query=account%3ASales
 ```
 
-Where `abc123` is the current Book id and `account:Sales` is the current query being executed.
+Where `abc123` is the current Book id and `account:Sales` is the current query being executed. Values are URL-encoded, so read them with `URLSearchParams`, as in `new URL(location.href).searchParams.get('query')`.
 
 An expression without a value in the current context, such as `${transactions.query}` with no query, stays in the URL unchanged. Only `${app.state}` becomes empty. Treat a value that still starts with `${` as missing.
 
@@ -76,7 +76,7 @@ Bkper keeps embedded Apps informed of context changes without reloading the ifra
 ```js
 {
     type: 'bkper:app-url-changed',
-    url: 'https://my-app.bkper.app?bookId=abc123&query=account:Sales',
+    url: 'https://my-app.bkper.app?bookId=abc123&query=account%3ASales',
 }
 ```
 
