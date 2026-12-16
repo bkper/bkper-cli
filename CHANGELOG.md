@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.10.1] - 2026-12-16
+
+-   **App Development**
+    -   `bkper app init` rejects app ids that Bkper would refuse on the first sync: ids need 3 to 40 characters, single hyphens, and no `-dev` or `-preview` ending
+    -   The app docs match the Platform and the CLI: `bkper.yaml` fields, event handling, menu URL encoding, secrets defaults and app data commands
+
 ## [5.10.0] - 2026-12-15
 
 -   **App Development**
