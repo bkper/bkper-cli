@@ -41,7 +41,7 @@ In both cases usage counts against the user's allowance. See [Call from a browse
 Every System One question, decision or extraction, goes to `POST /v1/systemone`. There are two ways to send it:
 
 - **TypeSafe's SDK**, `@typesafe-ai/sdk`, types decision questions and their answers for you, and uploads images. It does not send extraction questions.
-- **`fetch`** sends any question type, and images.
+- **`fetch`** sends any question type, and images and PDFs.
 
 Bkper AI validates every answer against its question before responding, so your code can use it directly. Keep the questions, the thresholds, and the function that turns answers and facts into an action in one module.
 
@@ -68,7 +68,7 @@ export async function recurringProbability(description: string): Promise<number>
 ```
 
 - **`apiKey`** is required by the SDK. In a Platform Worker, pass any placeholder: platform outbound replaces it with the user's authorization.
-- **`baseURL`** has no `/v1`. The SDK calls `POST /v1/systemone`, which behaves exactly like `POST /v1/decisions`.
+- **`baseURL`** has no `/v1`. The SDK calls `POST /v1/systemone`.
 - **The answer is typed** from the question: here, `noul` is the probability of yes, which your code compares with a threshold.
 
 ### With fetch
@@ -84,7 +84,6 @@ interface ValueAnswer {
 interface InvoiceReading {
     model: string;
     answers: { total: ValueAnswer<number>; issue_date: ValueAnswer<string> };
-    truncated?: boolean;
 }
 
 interface BkperAiErrorBody {
@@ -106,17 +105,26 @@ export async function readInvoice(email: string): Promise {
         }),
     });
     if (!response.ok) {
-        const { error } = (await response.json()) as BkperAiErrorBody;
-        throw new Error(`${error.code}: ${error.message}`);
+        throw new Error(await errorMessage(response));
     }
     // Bkper AI validated each answer against its question.
     return (await response.json()) as InvoiceReading;
 }
+
+// Bkper AI errors are a JSON envelope; errors from platform outbound are plain text.
+async function errorMessage(response: Response): Promise<string> {
+    const text = await response.text();
+    try {
+        const { error } = JSON.parse(text) as BkperAiErrorBody;
+        if (error?.code) return `${error.code}: ${error.message}`;
+    } catch {}
+    return `${response.status}: ${text}`;
+}
 ```
 
-- **`value` can be `null`** when the email probably lacks it. Send such items, and any response with `truncated: true`, to a person with the `guess`.
+- **`value` can be `null`** when the email probably lacks it. Send such items to a person with the `guess`.
 - **The model reads; code checks.** Compare the total with the invoice lines, and compute dates such as the due date, before anything reaches a Book.
-- **Images** go in the same request, as base64 `assets`.
+- **Images and PDFs** go in the same request, as base64 `assets`: a PDF as `{ type: 'file', media_type: 'application/pdf', data_base64 }`.
 
 [System One Models](https://bkper.com/docs/ai/system-one-models.md) covers designing the questions, facts, and thresholds, and every question type; the [AI Gateway API](https://bkper.com/docs/api/ai-gateway.md#decision-questions) covers the request, answers, errors, and caching. The open-source [Merge Duplicates app](https://github.com/bkper/bkper-apps/tree/main/merge-duplicates) uses TypeSafe's SDK to suggest duplicate pairs for human review.
 
@@ -153,7 +161,7 @@ Keep schemas simple. Constraints such as a string's minimum or maximum length ma
 
 ## Run an agent
 
-For a chat that does real work on Books, start a session on the [Managed Agent API](https://bkper.com/docs/api/managed-agent.md) from the app's server. Bkper runs the agent in the user's private cloud workspace, with the `bkper` CLI, files, and durable sessions. Your app keeps its screens, prompts, and instructions.
+For a chat that does real work on Books, start a session on the [Managed Agent API](https://bkper.com/docs/api/managed-agent.md) from the app's server. Bkper runs the agent in your app's own workspace for that user, with the `bkper` CLI, files, and durable sessions. Your app keeps its screens, prompts, and instructions.
 
 ```ts
 // No Authorization header: the platform adds the user's.
@@ -177,7 +185,9 @@ const session = await response.json();
 
 Then follow the session's stream, or poll the input until it completes, as in the [quick start](https://bkper.com/docs/api/managed-agent.md#quick-start).
 
-- **The user's agent.** Sessions belong to the user, so work started in your app continues in Bkper Agent or any other app.
+Under `bkper app dev`, only Bkper API and Bkper AI calls are authorized. Try Managed Agent calls on a preview deployment.
+
+- **Your app's sessions.** Each app has its own workspace for each user: its sessions, files, and sandbox stay apart from Bkper Agent and the user's other apps.
 - **The user's procedures.** The agent follows the user's [agent context](https://bkper.com/docs/ai/agent-context.md): their company's, their own, and the session's Book's, loaded after your instructions.
 - **Your services as tools.** The agent can call your app's API as the user. Describe the routes in your instructions, and the agent can run your checks instead of redoing them.
 - **Real changes.** Unlike a model call, the agent can change Books with the user's permissions. Say in your instructions when it may.
@@ -226,24 +236,25 @@ const { text } = await generateText({
 
 ## Handle errors
 
-Every Bkper AI error has the same envelope: `{ error: { message, type, param, code } }`. Branch on `error.code`, not only on the HTTP status: a `429` can mean an exhausted allowance or a throttled provider.
+Every Bkper AI error has the same envelope: `{ error: { message, type, param, code } }`. Errors from platform outbound, before the request reaches Bkper AI, such as a missing user context, are plain text. Branch on `error.code`, not only on the HTTP status: a `429` can mean an exhausted allowance or a throttled provider.
 
 - **TypeSafe SDK:** an `APIError` with `status` and the envelope in `body`, so read `error.body.error.code`. Network failures and timeouts throw `APIConnectionError`.
 - **AI SDK:** an `APICallError` with `statusCode` and the envelope in `data`, so read `error.data.error.code`. Output that does not match your schema throws `NoObjectGeneratedError`.
-- **`fetch`:** a response that is not `ok` has the envelope as its JSON body. `fetch` does not retry.
+- **`fetch`:** read the body of a response that is not `ok` as text, and parse the envelope only when it is JSON, as `errorMessage` does [above](#with-fetch). `fetch` does not retry.
 
-Both SDKs retry rate limits and server errors twice by default. A failed attempt costs nothing: Bkper AI charges only successful answers.
+Both SDKs retry rate limits and server errors twice by default. Requests Bkper AI rejects before calling a model, allowance blocks, and provider rate limits cost nothing. Usage the provider reports is billed even when the request fails, such as a refusal (`422 refused`) or `502 provider_invalid_answer`.
 
 Map these errors to your route's typed error response. Keep the code and message so users understand failures such as an exhausted allowance, but never return prompts, raw responses, or stack traces.
 
 ## SDK notes
 
 - **Passing your own `fetch`.** The TypeSafe SDK calls `fetch` as its own method, which the Workers runtime rejects with `Illegal invocation`. Wrap it: `fetch: (input, init) => myFetch(input, init)`. Without the option, the SDK's default works.
-- **No `null` values.** The TypeSafe SDK's types accept `null` for state, instructions, and some criteria. Bkper AI rejects them with `400`.
-- **No SDK image uploads.** The TypeSafe SDK uploads images as multipart, which Bkper AI rejects with `400`. Send image requests [with `fetch`](#with-fetch) as JSON, with base64 `assets`. See [System One Models](https://bkper.com/docs/ai/system-one-models.md#models) for each model's image limits.
+- **No `null` state.** The TypeSafe SDK's types accept `null` for `state`, which Bkper AI rejects with `400 invalid_state`. Null instructions and criteria are treated as absent.
+- **SDK images.** TypeSafe SDK 0.7 and later uploads `image()` assets as multipart, which Bkper AI accepts, as it does JSON with base64 `assets`. The SDK's `box()` questions are not supported. See [System One Models](https://bkper.com/docs/ai/system-one-models.md#models) for each model's image limits.
+- **In the browser**, the TypeSafe SDK needs `dangerouslyAllowBrowser: true`.
 - **No `client.models.list()`.** It expects TypeSafe's catalog shape. Use the [`GET /v1/models`](https://ai.bkper.app/v1/models) catalog.
 - **Other System One clients** take `https://ai.bkper.app/v1` as their base URL.
-- **Flexible JSON schemas.** Open Responses always requests `strict: true`. For a schema that needs `strict: false`, such as a typed dynamic map, use `@ai-sdk/openai` with base URL `https://ai.bkper.app/v1`, its `.responses()` model, and `strictJsonSchema: false`.
+- **Flexible JSON schemas.** Open Responses always requests `strict: true`. For a schema that needs `strict: false`, such as a typed dynamic map, use `@ai-sdk/openai` with base URL `https://ai.bkper.app/v1`, its `.responses()` model, and `strictJsonSchema: false`. In a Platform Worker, pass it a placeholder `apiKey`: the provider requires one, and platform outbound replaces it.
 
 ## Before using the result
 

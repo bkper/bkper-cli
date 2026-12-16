@@ -15,7 +15,7 @@ my-app/
 ├── shared/src/          — the contract both sides import
 │   ├── api/             — AppApi (HttpApi) and its error responses
 │   └── domain/          — Schemas and pure functions of the contract
-├── server/src/          — Worker: index.ts (entry), routes.ts (every route)
+├── server/src/          — Worker: index.ts (entry), routes.ts (every route), WorkerEnv.ts (bindings)
 │   ├── api/             — HttpApi handlers, /openapi.json, API error mapping
 │   ├── events/          — /events: Schema-validated Bkper events
 │   ├── services/        — app behavior
@@ -23,6 +23,7 @@ my-app/
 ├── client/
 │   ├── index.html
 │   ├── vite.config.ts
+│   ├── public/          — static files, such as images/ with the logos
 │   └── src/             — main.ts (entry), App.ts (root), routes.ts (URL)
 │       ├── pages/       — one per route
 │       ├── components/  — view code shared by pages
@@ -225,5 +226,5 @@ See [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md) for
 The platform supports different shapes:
 
 - **Full app** — Client UI, `/api/*` backend behavior, and `/events` automation in one Worker. This is the default template.
-- **Event-only app** — Keep `server/` and omit `deployment.client`.
+- **Event-only app** — Keep `server/`, omit `deployment.client`, and remove `AssetsRoute` from `server/src/routes.ts`: without a client there is no `ASSETS` binding.
 - **UI-only app** — Keep a minimal Worker for static assets when behavior is truly browser-only. Add `/api/*` when scripts, integrations, or agents should reuse that behavior.

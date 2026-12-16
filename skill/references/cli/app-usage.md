@@ -4,7 +4,7 @@ Use the Apps installed in a Book, or available to install, to do work on it, ins
 
 Apps are part of how a Book works. They react to its Events, read their settings from Custom Properties, act on the Book as their own users, and may offer an interface in the Book or an API. An App's own route keeps results consistent with what it does on its own, and it is the Book's established, auditable way to do that work.
 
-All commands run as the signed-in user; Apps and Bkper enforce the user's Book permissions.
+All commands except `app api spec`, which reads a public spec, run as the signed-in user; Apps and Bkper enforce the user's Book permissions.
 
 ---
 
@@ -25,7 +25,7 @@ For each App, read:
 -   `events` — the Book changes it reacts to.
 -   `menuText` — its interface, opened from the Book's menu.
 
-Match the `propertiesSchema` keys against the properties of the Book and its Accounts, Groups, and Transactions (`bkper book get`, `bkper account list`, `bkper group list`) to see which Apps are set up in this Book and how. Bot responses on events (`bkper event list -b <bookId>`) show what Apps have done.
+Match the `propertiesSchema` keys against the properties of the Book and its Accounts, Groups, and Transactions (`bkper book get <bookId>`, `bkper account list -b <bookId>`, `bkper group list -b <bookId>`) to see which Apps are set up in this Book and how. Bot responses on events (`bkper event list -b <bookId>`) show what Apps have done.
 
 ## Find an App to install
 
@@ -79,9 +79,9 @@ cat body.json | bkper app api request merge-duplicates /api/v1/analyze
     -   `-p, --preview` - Use the preview environment
 -   `app api request <appId> <path>` - Send a request to the app's API (`/api/...` paths only), as the signed-in user, and print the response body
     -   `-X, --method <method>` - HTTP method (default: `GET`, or `POST` when data is sent)
-    -   `-d, --data <json>` - JSON request body; without it, a body piped via stdin is sent
+    -   `-d, --data <json>` - JSON request body; without it, JSON piped via stdin is sent
     -   `-p, --preview` - Use the preview environment
 
-Requests go to `https://{appId}.bkper.app`, or `https://{appId}-preview.bkper.app` with `--preview`. Redirects are not followed. JSON responses print compact when piped and pretty in a terminal; other responses print as they are.
+Requests go to `https://{appId}.bkper.app`, or `https://{appId}-preview.bkper.app` with `--preview`. Redirects are not followed: a redirect fails with `Redirect to <location> not followed`. JSON responses print compact when piped and pretty in a terminal; other responses print as they are, and an empty response prints nothing.
 
 </details>

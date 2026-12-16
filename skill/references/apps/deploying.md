@@ -4,7 +4,7 @@
 
 Sync and deployment require an attached, clean, committed Git branch whose current commit is stored remotely. Bkper-managed private Git is recommended. Apps without Git receive actionable initialization and managed-sync instructions from the CLI; external repositories must configure and push the current branch to its intended upstream.
 
-A Bkper-managed App deploys only the latest commit on `main`. Each environment holds one deployment, so deploying another branch or an older commit would replace work that is on `main`. To return to earlier code, revert it on `main` and deploy again.
+A Bkper-managed App deploys only the latest commit on `main`, to production and preview alike. Each environment holds one deployment, so deploying another branch or an older commit would replace work that is on `main`. To return to earlier code, revert it on `main` and deploy again. Keep work in progress on `main` too, gated in code to preview, rather than deploying a feature branch.
 
 Run the template's deterministic checks, its `check` script, before releasing.
 
@@ -22,7 +22,7 @@ Run the template's deterministic checks, its `check` script, before releasing.
     bkper app sync
     ```
 
-    Verifies stored source, then syncs your `bkper.yaml` configuration to Bkper — name, description, menu URLs, webhook URLs, access control, and branding. For managed source, it safely pushes the current clean, committed branch. For external source, it fetches the configured upstream and verifies that it contains the current commit. Sync does not build or deploy the app.
+    Verifies stored source, then syncs your whole `bkper.yaml` configuration and `README.md` to Bkper — name, description, menu URLs, webhook URLs, events, access control, and branding — creating the app on its first sync. For managed source, it safely pushes the current clean, committed branch. For external source, it fetches the configured upstream and verifies that it contains the current commit. Sync does not build or deploy the app.
 
 3. **Deploy** — Upload the local build to the platform
 
@@ -32,7 +32,7 @@ Run the template's deterministic checks, its `check` script, before releasing.
 
     Deploy verifies stored source again. Managed source is pushed and Platform-verified; external source is checked against the configured upstream by the CLI. Deploy then uploads your existing pre-built code from `dist/` to the Bkper Platform. The command does not run a build, and the Platform does not prove that `dist/` was produced from the verified commit. Your app is live at `https://{appId}.bkper.app`.
 
-After source changes are committed, the template's `deploy` script combines all three. Use its `deploy:preview` script for the preview environment.
+After source changes are committed, the template's `deploy` script runs `check`, then all three steps. Use its `deploy:preview` script for the preview environment.
 
 > **Caution: Source is not deployment**
 > An ordinary `git push` stores source only and never deploys. `bkper app sync` also does not deploy. Run `bkper app deploy` explicitly when the local build is ready to release.
@@ -109,15 +109,21 @@ bkper app secrets put EXTERNAL_SERVICE_TOKEN
 bkper app secrets put EXTERNAL_SERVICE_TOKEN --preview
 ```
 
-You'll be prompted to enter the value.
+You'll be prompted to enter the value. Without a terminal, such as in CI or for a coding agent, pipe it in:
+
+```bash
+printf '%s' "$TOKEN" | bkper app secrets put EXTERNAL_SERVICE_TOKEN
+```
+
+Secrets live on the deployed app, so deploy to an environment once before setting its secrets. Code that reads a secret must handle it missing on that first deploy. Undeploying an environment removes its secrets with its code; set them again after deploying.
 
 ### Listing and deleting
 
 ```bash
-# List all secrets
+# List production secret names (add --preview for preview)
 bkper app secrets list
 
-# Delete a secret
+# Delete a production secret (add --preview for preview)
 bkper app secrets delete EXTERNAL_SERVICE_TOKEN
 ```
 
@@ -246,21 +252,21 @@ bkper app db execute < seed.sql
 # Read the production database
 bkper app db execute "SELECT COUNT(*) AS n FROM notes" --production
 
-# Download a SQL dump (default file: <appId>-<env>-<timestamp>.sql)
-bkper app db export --output backup.sql
+# Download a SQL dump of preview (default file: <appId>-<env>-<timestamp>.sql)
+bkper app db export
 
 # Restore to a point in time or to a bookmark
 bkper app db restore --to 2026-01-27T12:00:00Z
 bkper app db restore --bookmark <bookmark> --production
 ```
 
-- **Execute** — Runs any SQL on preview and prints the rows of the last statement as a table, or JSON with `--json`. On production, it accepts only a single `SELECT`, `WITH`, or `EXPLAIN` statement.
-- **Export** — Blocks every other request to the database while it runs, including your live app's. Export production when it is quiet.
+- **Execute** — Runs any SQL on preview and prints the rows of the last statement as a table, or JSON with `--json`. On production, it accepts only a single `SELECT`, `WITH`, or `EXPLAIN` statement, with no writing keyword such as `REPLACE` or `PRAGMA`, even as a function name.
+- **Export** — Blocks every other request to the database while it runs, including your live app's. Export production when it is quiet. An export that takes longer than about a minute fails. The template's `.gitignore` ignores the default file names; write a custom `--output` outside the repository, since an untracked file blocks `bkper app sync` and `bkper app deploy`.
 - **Restore** — Goes back to any minute in the last 30 days, or to a bookmark. It overwrites the database in place and discards every write since that point. It asks for confirmation, or takes `--force` when not interactive, then prints the `bkper app db restore --bookmark ...` command that undoes it.
 
 ### Deleting the database
 
-Undeploying keeps the database, and the next deploy uses it again. The only way to delete it is to undeploy with `--delete-data`, which asks for confirmation:
+Undeploying keeps the database, and the next deploy uses it again. The only way to delete it is to undeploy with `--delete-data`, which asks you to type the app id, or takes `--force` when not interactive:
 
 ```bash
 # Delete the production app and its data
@@ -283,6 +289,9 @@ bkper app undeploy --preview --delete-data
 | File key in `BUCKET`                                          | 1,024 bytes  |
 | Custom metadata per file                                      | 8 KB         |
 | Writes to the same file key                                   | 1 per second |
+| Client file in `dist/client/`                                 | 25 MB        |
+| Client build total                                            | 50 MB        |
+| Client files                                                  | 10,000       |
 
 Memory is shared by the requests one Worker instance serves at once, so stream large bodies instead of reading them whole. `bkper app dev` does not enforce most of these limits: check large files and heavy requests on preview.
 
@@ -293,6 +302,8 @@ Check the current state of your deployment:
 ```bash
 bkper app status
 ```
+
+It shows production and preview: each URL and when it was deployed, and, for managed source, the verified commit, branch, and who deployed it.
 
 ## Installing on books
 

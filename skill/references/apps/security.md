@@ -14,7 +14,7 @@ See [App Architecture](https://bkper.com/docs/platform/apps/architecture.md) for
 
 Platform authentication identifies the Bkper user and provides outbound authentication for server-side Bkper requests. Your app must still decide which authenticated users may perform each operation. Protect sensitive data and actions in the server API; client-side checks may improve the UI, but they are not an authorization boundary.
 
-In the template, a service in `server/src/services/` runs these checks with the `BkperApi` connector and fails with a tagged error. The API handler maps that error to `ApiForbidden`, a `403` with the API error body, as `server/src/services/Balances.ts` and `server/src/api/ApiV1Handlers.ts` do for view permission:
+In the template, a service in `server/src/services/` runs these checks with the `BkperApi` connector and fails with a tagged error. The API handler maps that error to `ApiForbidden`, a `403` with the API error body. `server/src/services/Balances.ts` and `server/src/api/ApiV1Handlers.ts` do this for view permission, as in this excerpt:
 
 ```ts
 Effect.catchTag('BookPermissionDenied', error =>

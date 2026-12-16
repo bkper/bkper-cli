@@ -1,6 +1,6 @@
 # Context Menu
 
-Apps can add context menu items on the Transactions page **More** menu in your Books. This lets you open dynamically built URLs with reference to the current Book's context — the active query, selected account, date range, and more.
+Apps with a menu URL appear in the Book's app bar and in the Transactions page **More** menu. This lets you open dynamically built URLs with reference to the current Book's context — the active query, the account or group in it, selected transactions, and more.
 
 Embedded interfaces should follow the [App Quality Guidelines](https://bkper.com/docs/platform/apps/quality.md) for visual consistency, startup behavior, and Book-context verification.
 
@@ -10,7 +10,7 @@ Once you install an App with a menu configuration, a new menu item appears in yo
 
 ![Custom menu item in the More menu](https://bkper.com/docs/_astro/bkper-report-menu.eu_pyhWe.png)
 
-When clicked, a popup opens carrying the particular context of that book at that moment:
+When clicked, the App opens in a panel beside the Book, carrying the Book's context at that moment:
 
 ![App menu popup with book context](https://bkper.com/docs/_astro/bkper-app-menu-popup.BQ95Y-ki.png)
 
@@ -30,6 +30,8 @@ https://my-app.bkper.app?bookId=abc123&query=account:Sales
 
 Where `abc123` is the current Book id and `account:Sales` is the current query being executed.
 
+An expression without a value in the current context, such as `${transactions.query}` with no query, stays in the URL unchanged. Only `${app.state}` becomes empty. Treat a value that still starts with `${` as missing.
+
 ### Development URL
 
 Use `menuUrlDev` to keep developer testing separate from production. The app template points it to the preview deployment:
@@ -39,7 +41,9 @@ menuUrl: https://my-app.bkper.app?bookId=${book.id}&query=${transactions.query}
 menuUrlDev: https://my-app-preview.bkper.app?bookId=${book.id}&query=${transactions.query}
 ```
 
-During local development, you can instead point it to the local Worker URL at `http://localhost:8787`. The development URL is used when an app developer clicks the menu item.
+During local development, you can instead point it to the local client at `http://localhost:5173`, the Vite server the template's `dev` script starts. Do not use the Worker URL at `http://localhost:8787`: it redirects pages to the client, and Bkper then ignores the App's messages because their origin differs from the URL it opened.
+
+The development URL replaces `menuUrl` whenever the App's owner or one of its developers opens the App.
 
 ### Menu open mode
 
@@ -56,6 +60,14 @@ menuOpenMode: SIDEBAR
 | `NEW_TAB`  | Opens the menu URL in a new browser tab instead of an embedded panel. |
 
 An `EXPANDED` panel returns to sidebar size the first time the App changes the Book after opening, so the person sees the change.
+
+On a phone, the panel always opens full size, and returning to sidebar size minimizes it.
+
+Google Apps Script URLs always open outside Bkper, since Google refuses to be framed.
+
+Collaborators with record-only access cannot open installed Apps.
+
+Embedded Apps run in an `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" allow="clipboard-write">`. Dialogs such as `alert()` and `confirm()` are blocked, and the App cannot navigate the Bkper page itself: use links with `target="_blank"` or [`bkper:navigate`](#navigating-the-book).
 
 ### Live context updates
 
@@ -99,7 +111,11 @@ window.addEventListener('message', event => {
 
 `handleAppUrlChange` is App logic, best in the part of the App that [owns the URL](https://bkper.com/docs/platform/apps/quality.md#client-state): it takes the Book's context, keeps the App's own state, such as its selection, and replaces the URL without reloading. The App can update internal state, notify components, refresh data, change its UI, or ignore the message. Bkper only communicates the new URL; it does not reload the iframe or apply the context inside the App.
 
+Bkper sends the message only when the rebuilt URL differs, so the App hears only about the context its menu URL contains.
+
 Apps opened with `NEW_TAB` do not receive this message. Their context is set only by the URL used to open the tab.
+
+Bkper also sends `bkper:theme-changed` when the App loads and when the user changes theme. Apps using `@bkper/web-components` apply it already.
 
 ### Navigating the Book
 
@@ -232,6 +248,7 @@ The Agent opens in the panel, in a new session, with the prompt in its message b
     - A missing or empty `q`.
     - More than one `q`.
     - A `q` longer than 2,000 characters.
+    - A `q` that makes the URL longer than 16,000 bytes once encoded, such as a long prompt in Chinese or Japanese.
 - **Only with `app=bkper-agent`.** Without it, Bkper ignores `q` on Book pages, so it never mixes with the Book's `query`.
 - **Always a new session for a valid prompt.** A `sessionId` or `appState` in the same URL is then ignored.
 - **Read once.** Bkper removes `q` from the Book URL as the Agent opens, so a reload, Back, or a shared link of the Book does not fill it in again.
@@ -263,7 +280,7 @@ window.parent.postMessage({ type: 'bkper:expand' }, BKPER_ORIGIN);
 
 Bkper ignores the message when it does not come from the App iframe currently open in the panel, or not from that iframe's own origin. For a valid request, a panel at sidebar size expands; an expanded panel, or one already full size on a phone, stays as it is. Bkper does not reply.
 
-An expansion the App asked for counts as the user's own: the App's later Book events do not return the panel to sidebar size. To give the room back, such as when the user closes what they opened, send [`bkper:show-book`](#showing-the-book), and only if the App did get wider: on a phone, where the panel is already full size, `bkper:show-book` minimizes it.
+As after opening, the first Book event the App makes after its expansion returns the panel to sidebar size, so the user sees what it did. To give the room back earlier, such as when the user closes what they opened, send [`bkper:show-book`](#showing-the-book), and only if the App did get wider: on a phone, where the panel is already full size, `bkper:show-book` minimizes it.
 
 Send `bkper:expand` only in response to a user action, such as a click. Bkper cannot verify this, and a panel that grows by itself covers the Book the user is working in.
 
@@ -330,7 +347,7 @@ Bkper Agent shows the HTML files it delivers, such as a report an App's API retu
 
 - **An `<iframe sandbox="allow-scripts">` with the file as its `srcdoc`.** The frame's origin is opaque (`null`), so the file cannot reach Bkper, the Agent, or their sessions.
 - **A Content Security Policy ahead of the file's own content**: `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'`. Scripts and styles must be inline, and images, fonts, and media `data:` or `blob:` URLs. The file reaches no network.
-- **Up to 1 MB.** Larger HTML files only download.
+- **Up to 1 MiB, named `.html` or `.htm`.** Larger or differently named files only download.
 
 A file can use one request of the Bkper page around the Agent: `bkper:navigate`, such as for an **Open in** link that replaces the Agent with an App in the same panel and Book.
 
@@ -431,10 +448,10 @@ The menu URL supports these dynamic expressions:
 | ----------------------- | ------------------------- |
 | `${book.id}`            | The current Book ID       |
 | `${transactions.query}` | The current query string  |
-| `${account.id}`         | The selected account ID   |
-| `${account.name}`       | The selected account name |
-| `${group.id}`           | The selected group ID     |
-| `${group.name}`         | The selected group name   |
+| `${transactions.ids}`   | Space-separated IDs of the selected transactions |
+| `${account.id}`         | ID of the first account in the query |
+| `${group.id}`           | ID of the first group in the query   |
+| `${book.properties.KEY}`, `${account.properties.KEY}`, `${group.properties.KEY}` | A property value of the Book, or of the account or group in the query |
 | `${app.state}`          | The App's state in the Book URL, URL-encoded; empty without one. See [Keeping state in the Book URL](#keeping-state-in-the-book-url). |
 
 For the full list of accepted expressions, see the [Menu URL variables](https://bkper.com/docs/platform/apps/configuration.md#menu-url-variables) reference.

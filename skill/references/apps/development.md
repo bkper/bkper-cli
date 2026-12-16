@@ -9,7 +9,7 @@ The project template's `dev` script runs both processes via `concurrently`:
 1. **`vite dev`** — Client dev server with HMR and Effect UI DevTools. Client changes reflect instantly in the browser. Configured in `client/vite.config.ts`.
 2. **`bkper app dev`** — The worker runtime:
     - **Miniflare** — Simulates the single Cloudflare Worker locally.
-    - **Cloudflare tunnel** — Exposes `/events` via a public URL so Bkper can route webhook events to your machine.
+    - **Cloudflare tunnel** — When `bkper.yaml` declares `events`, exposes the local Worker through a public URL so Bkper can deliver events to `/events`. Anyone with the URL reaches the whole Worker, which calls Bkper with your CLI credentials: do not share it.
     - **File watching** — Server changes trigger automatic rebuilds via esbuild.
 
 You can also run them independently: the `dev:client` script for just the UI, or the `dev:server` script for the local Worker.
@@ -26,15 +26,19 @@ The Development section of the app's `AGENTS.md` shows how to install dependenci
 | App OpenAPI spec                       | `http://localhost:5173/openapi.json`        |
 | Events (via tunnel to the same Worker) | `https://<random>.trycloudflare.com/events` |
 
-The Vite dev server proxies `/api` and `/openapi.json` requests to `http://localhost:8787` through `client/vite.config.ts`, so the client and OpenAPI spec share the same local origin just as they do in production. The spec also remains available directly from the Worker at `http://localhost:8787/openapi.json`. The tunnel URL is automatically registered as `webhookUrlDev`, so development-mode events are routed to your local machine.
+The Vite dev server proxies `/api` and `/openapi.json` requests to `http://127.0.0.1:8787` through `client/vite.config.ts`, so the client and OpenAPI spec share the same local origin just as they do in production. The spec also remains available directly from the Worker at `http://localhost:8787/openapi.json`. Page requests to the Worker redirect to the client.
+
+When the app is already synced, `bkper app dev` registers the tunnel URL as the app's `webhookUrlDev` at startup, so events caused by the app's owner and developers reach your machine; other users' events still go to `webhookUrl`. Stopping it clears `webhookUrlDev`, and `bkper app sync` restores the value from `bkper.yaml`: restart `bkper app dev` after syncing.
 
 ## Configuration flags
 
-There is one local Worker. Override its port when needed:
+Override the Worker port with `--sp` and the client port with `--cp` (defaults `8787` and `5173`):
 
 ```bash
-bkper app dev --sp 8787
+bkper app dev --sp 8787 --cp 5173
 ```
+
+When you change them, update the `server.port` and `proxy` targets in `client/vite.config.ts` to match.
 
 ## Client configuration
 
@@ -73,13 +77,15 @@ Environment variables for local development live in a `.dev.vars` file at the pr
 EXTERNAL_SERVICE_TOKEN=your-token-here
 ```
 
+Declare each secret under `deployment.secrets` in `bkper.yaml` first. That types it in `env.d.ts`, lists it in `.dev.vars.example`, and lets you set it in production with `bkper app secrets put`. A key only in `.dev.vars` works locally but not once deployed.
+
 Copy from the provided template:
 
 ```bash
 cp .dev.vars.example .dev.vars
 ```
 
-During development, these variables are available on the `WorkerEnv` service, as in production. See [Accessing in code](https://bkper.com/docs/platform/apps/deploying.md#accessing-in-code).
+Restart `bkper app dev` after editing `.dev.vars`. During development, these variables are available on the `WorkerEnv` service, as in production. See [Accessing in code](https://bkper.com/docs/platform/apps/deploying.md#accessing-in-code).
 
 ## KV storage
 
@@ -120,7 +126,7 @@ const { results } = yield* Effect.tryPromise(() =>
 
 `bkper app dev` runs a local database that persists in the `.mf/d1/` directory, so data survives restarts.
 
-- **Migrations** — Pending migrations are applied when `bkper app dev` starts, before the Worker serves requests. Restart it to apply a new migration. A failed migration stops `bkper app dev`.
+- **Migrations** — Pending migrations are applied when `bkper app dev` starts, before the Worker serves requests. Restart it to apply a new migration. A failed migration stops `bkper app dev`; under the `dev` script the client keeps running, so check the server output.
 - **Start over** — Stop `bkper app dev`, delete `.mf/d1/`, and start it again. All migrations run on the new, empty database.
 - **Sample data** — Seed it with an ordinary script, for example one that calls your app's `/api/*` routes on `http://localhost:8787`. Keep sample data out of migrations: migrations also run on production.
 
@@ -227,7 +233,7 @@ The bucket belongs to the app, like KV. Key each file with the Book ID and check
 
 ## Type generation
 
-The `env.d.ts` file provides TypeScript types for the Worker environment — KV bindings, the `DB` database, the `BUCKET` bucket, secrets, and other platform services. It's auto-generated based on your `bkper.yaml` configuration and checked into version control.
+The `env.d.ts` file provides TypeScript types for the Worker environment — KV bindings, the `DB` database, the `BUCKET` bucket, secrets, and the `ASSETS` binding when the app has a client. It's auto-generated based on your `bkper.yaml` configuration and checked into version control. `bkper app dev` regenerates it at startup.
 
 Rebuild it after changing services or secrets in `bkper.yaml`:
 
@@ -260,7 +266,7 @@ Run parts on their own with the `test`, `lint`, or `typecheck` scripts. Never lo
 1. Run the `dev` script.
 2. Edit client code and use Vite HMR.
 3. Edit server code and let the Worker reload.
-4. Trigger events in Bkper and inspect handler responses in the activity stream.
+4. Trigger events in a Book where the app is installed, as its owner or a developer, and inspect handler responses in the Book's Events.
 5. Run the `check` script before considering the change complete.
 
 ## Develop with Bkper Agent
@@ -298,5 +304,5 @@ The events tunnel does not run in the agent's workspace, and only the person's b
 ## Debugging
 
 - **Server errors** — Check the terminal output from `bkper app dev`. Worker runtime errors appear here.
-- **Event handler errors** — Check the Bkper activity stream. Click on an event handler response to see the result or error, and replay failed events.
+- **Event handler errors** — Check the Book's Events. Click on an event handler response to see the result or error, and replay it.
 - **Client errors** — Use browser DevTools and the Effect UI DevTools panel the local dev server adds. The Vite dev server provides source maps.

@@ -16,20 +16,20 @@ webhookUrl: https://us-central1-my-project.cloudfunctions.net/events
 
 ### Authentication
 
-An OAuth Access Token **of the user who installed the app** is sent to the production `webhookUrl` endpoint in the `bkper-oauth-token` HTTP header, along with the agent identifier in `bkper-agent-id`, on each event. Your handler uses this token to call the API back on behalf of the user.
+An OAuth Access Token **of the user who installed the app** is sent to the webhook endpoint in the `bkper-oauth-token` HTTP header, along with the agent identifier in `bkper-agent-id`, on each event. Your handler uses this token to call the API back on behalf of the user.
 
 Both production (`webhookUrl`) and development (`webhookUrlDev`) endpoints receive OAuth tokens in the `bkper-oauth-token` header.
 
 ### Throughput and scaling
 
-Event throughput can be high, especially when processing large batches. Set the [max instance limit](https://cloud.google.com/functions/docs/max-instances#setting_max_instances_limits) — usually **1-2 is enough**. When the function returns `429 Too Many Requests`, the event is automatically retried with incremental backoff until it receives an HTTP `200`.
+Event throughput can be high, especially when processing large batches. Set the [max instance limit](https://cloud.google.com/functions/docs/max-instances#setting_max_instances_limits) — usually **1-2 is enough**. When the function returns `429 Too Many Requests`, the event is queued and retried later. See [Retry behavior](#retry-behavior).
 
 ### Response format
 
 The function response must follow the standard format:
 
 ```ts
-{ result?: any, error?: any }
+{ result?: any, error?: any, warning?: any }
 ```
 
 See [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md#response-format) for details on response handling.
@@ -54,10 +54,12 @@ webhookUrl: https://my-server.example.com/bkper/events
 
 ### Authentication
 
-Calls to the production webhook URL are signed with a JWT token using the [Service to Function](https://cloud.google.com/functions/docs/securing/authenticating#service-to-function) method. You can verify this token to assert the identity of the Bkper service.
+Calls to `webhookUrl` and `webhookUrlDev` carry a Google-signed ID token in `Authorization: Bearer`, with the called URL as audience, using the [Service to Function](https://cloud.google.com/functions/docs/securing/authenticating#service-to-function) method. You can verify this token to assert the identity of the Bkper service.
 
 > **Note**
 > Cloud Functions handles JWT verification automatically. For other infrastructure, you need to implement verification yourself. We strongly recommend Cloud Functions for this reason.
 ### Retry behavior
 
-If your infrastructure returns an HTTP `429` status, the event is automatically retried with incremental backoff until it receives an HTTP `200`. Use this to handle temporary overload gracefully.
+If your infrastructure returns an HTTP `429` status, the event is queued and retried later with growing waits. Use this to handle temporary overload gracefully.
+
+Other failures, such as another error status or a network error, are retried a few times, about a second apart, and then recorded as an error response. A call times out after 9 minutes.

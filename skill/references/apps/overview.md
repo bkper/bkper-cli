@@ -57,7 +57,7 @@ Declare the services you need in [`bkper.yaml`](https://bkper.com/docs/platform/
 
 ### Developer experience
 
-The project template composes the full development environment in its `dev` script, which runs two processes concurrently: `vite dev` for the client UI (HMR), and `bkper app dev` for the Worker runtime (Miniflare for `/api/*` and `/events`, plus a Cloudflare tunnel so Bkper can route webhook events to your laptop). Your entire development environment, running locally.
+The project template composes the full development environment in its `dev` script, which runs two processes concurrently: `vite dev` for the client UI (HMR), and `bkper app dev` for the Worker runtime (Miniflare for `/api/*` and `/events`, plus, when the app declares `events`, a Cloudflare tunnel so Bkper can route webhook events to your laptop). Your entire development environment, running locally.
 
 ### Shared app source
 

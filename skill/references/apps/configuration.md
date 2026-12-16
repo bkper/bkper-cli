@@ -4,6 +4,8 @@ The `bkper.yaml` file is the single configuration file for your Bkper app. It de
 
 It lives in the root of your project. Use `bkper app sync` to push metadata changes to Bkper, and use `bkper app deploy` to upload built code to the platform.
 
+`bkper app sync` sends the whole file, plus the `README.md` next to it, and replaces the App stored in Bkper: a field you remove from `bkper.yaml` is cleared. Commit your changes first: sync requires a clean Git working tree.
+
 ## Minimal example
 
 ```yaml
@@ -21,10 +23,6 @@ From the [app template](https://github.com/bkper/bkper-app-template):
 id: my-app
 name: My App
 description: A Bkper app that does something useful
-
-tags:
-    - Taxes
-    - Compliance
 
 logoUrl: https://my-app.bkper.app/images/logo-light.svg
 logoUrlDark: https://my-app.bkper.app/images/logo-dark.svg
@@ -61,9 +59,11 @@ deployment:
 
 | Field         | Description                                                                                               |
 | ------------- | --------------------------------------------------------------------------------------------------------- |
-| `id`          | Permanent app identifier. Lowercase letters, numbers, and hyphens only. Cannot be changed after creation. |
+| `id`          | Permanent app identifier and subdomain (`{id}.bkper.app`). 3–40 lowercase letters, numbers, and single hyphens; starts with a letter, does not end with a hyphen, `-dev`, or `-preview`, and is not a reserved name such as `app` or `api`. Cannot be changed after creation. |
 | `name`        | Required. Display name shown in the Bkper UI.                                                             |
 | `description` | Required. Brief description of what the app does.                                                         |
+
+Each account can own up to 10 apps.
 
 ### Branding
 
@@ -81,14 +81,14 @@ deployment:
 | `ownerLogoUrl` | Owner's logo/avatar URL.                                     |
 | `ownerWebsite` | Owner's website.                                             |
 | `repoUrl`      | Source code repository URL.                                  |
-| `repoPrivate`  | Whether the repository is private.                           |
+| `repoPrivate`  | Whether the repository is private. When `true`, only the owner, `developers`, and `users` can fetch an unpublished app's details by id. |
 | `deprecated`   | Hides from app listings; existing installs continue working. |
 
 ### Discovery
 
 | Field    | Description                                                                                                 |
 | -------- | ----------------------------------------------------------------------------------------------------------- |
-| `hidden` | Excludes the app from normal Automations listings; access permissions and existing installations remain unchanged. |
+| `hidden` | Excludes the app from normal Automations listings; access permissions and existing installations remain unchanged. A published hidden app still appears on [bkper.com/apps](https://bkper.com/apps). |
 | `tags`   | List of free-form labels for app discovery. |
 
 ### Access control
@@ -103,9 +103,9 @@ deployment:
 | Field          | Description                                                                 |
 | -------------- | --------------------------------------------------------------------------- |
 | `menuUrl`      | Production menu URL. Supports [variable substitution](#menu-url-variables). |
-| `menuUrlDev`   | Development menu URL, typically a preview or local app URL.                 |
+| `menuUrlDev`   | Menu URL used instead of `menuUrl` when the App's owner or a developer opens it, typically the preview URL. |
 | `menuText`     | Custom menu text (defaults to app name).                                    |
-| `menuOpenMode` | How the app menu opens: `SIDEBAR` (default), `EXPANDED`, or `NEW_TAB`.      |
+| `menuOpenMode` | How the app menu opens: `SIDEBAR` (default), `EXPANDED`, or `NEW_TAB`. Removing the field keeps the previous mode; set `SIDEBAR` to revert. |
 
 `SIDEBAR` and `EXPANDED` Apps can receive live context updates while their iframe stays loaded. `NEW_TAB` Apps receive context only in the URL used to open the tab.
 
@@ -119,23 +119,23 @@ The following variables can be used in `menuUrl` and `menuUrlDev`:
 | --------------------------- | ---------------------------------------- |
 | `${book.id}`                | Current book ID                          |
 | `${book.properties.xxx}`    | Book property value                      |
-| `${account.id}`             | Selected account ID                      |
-| `${account.name}`           | Selected account name                    |
+| `${account.id}`             | ID of the first account in the query     |
 | `${account.properties.xxx}` | Account property value                   |
-| `${group.id}`               | Selected group ID                        |
-| `${group.name}`             | Selected group name                      |
+| `${group.id}`               | ID of the first group in the query       |
 | `${group.properties.xxx}`   | Group property value                     |
 | `${transactions.ids}`       | Space-separated selected transaction IDs |
 | `${transactions.query}`     | Current search query                     |
 | `${app.state}`              | The App's state in the Book URL, URL-encoded; empty without one. See [Keeping state in the Book URL](https://bkper.com/docs/platform/apps/context-menu.md#keeping-state-in-the-book-url). |
+
+A variable without a value in the current context, such as `${account.id}` when the query names no account, stays in the URL unchanged. Only `${app.state}` becomes empty.
 
 ### Event handling
 
 | Field           | Description                                                                         |
 | --------------- | ----------------------------------------------------------------------------------- |
 | `webhookUrl`    | Production webhook URL for receiving events.                                        |
-| `webhookUrlDev` | Development webhook URL (auto-updated by `bkper app dev`).                          |
-| `apiVersion`    | API version for event payloads (currently `v5`).                                    |
+| `webhookUrlDev` | Development webhook URL. Receives events caused by the App's owner or developers. While `bkper app dev` runs, it points to a local tunnel and is cleared on exit; `bkper app sync` restores the value from `bkper.yaml`. |
+| `apiVersion`    | API version for event payloads. Set `v5`; without it, events use a legacy format.   |
 | `events`        | List of [event types](https://bkper.com/docs/platform/apps/event-handlers.md#event-types) to subscribe to. |
 
 See [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md) for details on handling events.
@@ -144,7 +144,7 @@ See [Event Handlers](https://bkper.com/docs/platform/apps/event-handlers.md) for
 
 | Field          | Description                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `filePatterns` | List of glob patterns (e.g., `*.ofx`, `*.csv`). When a matching file is uploaded, a `FILE_CREATED` event is triggered. |
+| `filePatterns` | List of case-insensitive glob patterns (e.g., `*.ofx`, `*.csv`) that limit which uploaded files send the App a `FILE_CREATED` event. Requires `FILE_CREATED` in `events`; without patterns, every file does. |
 
 ### Properties schema
 
@@ -177,11 +177,11 @@ For apps deployed to the [Bkper Platform](https://bkper.com/docs/platform/apps/o
 
 | Field                           | Description                                                                                                            |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `deployment.server`             | TypeScript entry point for the single server Worker. It serves `/api/*`, `/events`, and static assets.                 |
-| `deployment.client`             | Optional Vite/static client root. Built assets are deployed with the same Worker.                                      |
+| `deployment.server`             | TypeScript (`.ts`) entry point for the single server Worker. It serves `/api/*`, `/events`, and static assets.         |
+| `deployment.client`             | Optional client root. When set, the built client in `dist/client/` is deployed with the same Worker.                   |
 | `deployment.services`           | Platform services to provision. See [Services](#services).                                                             |
 | `deployment.secrets`            | Secret names used by the app. Managed via `bkper app secrets`.                                                         |
-| `deployment.compatibility_date` | [Cloudflare Workers compatibility date](https://developers.cloudflare.com/workers/configuration/compatibility-dates/). |
+| `deployment.compatibility_date` | [Cloudflare Workers compatibility date](https://developers.cloudflare.com/workers/configuration/compatibility-dates/). Always set it: when omitted, local development and deployed Workers use different dates. |
 
 See [Building & Deploying](https://bkper.com/docs/platform/apps/deploying.md) for the full deployment workflow.
 

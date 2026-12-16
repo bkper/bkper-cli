@@ -1,6 +1,6 @@
 # App Listing
 
-All Bkper apps are listed on the Automations Portal at _[app.bkper.com](https://app.bkper.com/) > Automations > Apps_. Each app has its own page with logo, description, and details:
+Published apps are listed on the Automations Portal, opened from any Book under _Settings > Automations > Apps_. Each app has its own page with logo, description, and details:
 
 ![App listing on the Automations Portal](https://bkper.com/docs/_astro/bkper-app-listing.BgcbAsjE.png)
 
@@ -24,7 +24,7 @@ ownerWebsite: https://yourwebsite.com
 website: https://your-app.bkper.app
 ```
 
-Set `hidden: true` to keep an app out of default Automations results. Users can still choose to show hidden apps. This does not change who can use the app or affect existing installations.
+Set `hidden: true` to keep an app out of default Automations results. Users can still choose to show hidden apps. This does not change who can use the app or affect existing installations, and a published hidden app still appears on [bkper.com/apps](https://bkper.com/apps).
 
 Add `tags` to help users find your app through Automations filters and search.
 
@@ -38,7 +38,7 @@ Unpublished apps appear in listings for their owner, developers, and users match
 users: alice bob@example.com *@yourcompany.com
 ```
 
-An exact email matches only that account, case-insensitively. `*@yourcompany.com` matches the hosted domain. Other users won't see an unpublished app in listings.
+An exact email matches only that account, case-insensitively. `*@yourcompany.com` matches the hosted domain. Other users won't see an unpublished app in listings. Listing visibility does not restrict installation: a Book owner or editor who knows the app id can still install it, for example with `bkper app install`.
 
 ## Publishing to all users
 
@@ -53,7 +53,7 @@ To make your app available to all Bkper users, contact us at [support@bkper.com]
 
 ### README matters
 
-Your app's `README.md` is displayed to end users on the app listing page. Write it for the people who will install and use your app — not for developers.
+Your app's `README.md` is displayed to end users on the app listing page. It is sent with each `bkper app sync`. Write it for the people who will install and use your app — not for developers.
 
 **README should explain:**
 

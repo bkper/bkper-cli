@@ -6,7 +6,7 @@ Every app sync and deployment requires clean, committed source stored in a durab
 
 ## Who can access the source
 
-The app owner and users matched by the `developers` field in `bkper.yaml` can read and update managed source. This includes configured domain patterns such as `*@example.com`.
+The app owner and users matched by the app's `developers` field, as last synced from `bkper.yaml`, can read and update managed source. This includes configured domain patterns such as `*@example.com`.
 
 App users and Book collaborators do not receive source access unless they also match the app's developer policy.
 
@@ -59,7 +59,9 @@ bkper app clone <appId>
 cd <appId>
 ```
 
-`bkper app clone` copies the repository but does not install dependencies or run repository scripts. Install them as the Development section of the app's `AGENTS.md` shows. A teammate or coding agent can then work in the local clone, run the project's checks, commit changes, and push them back to the shared repository. Another authorized developer can pull or clone that history and continue the work.
+`bkper app clone <appId> [path]` clones `main` into a new directory, `<appId>` by default. It copies the repository but does not install dependencies or run repository scripts. Install them as the Development section of the app's `AGENTS.md` shows. A teammate or coding agent can then work in the local clone, run the project's checks, commit changes, and push them back to the shared repository. Another authorized developer can pull or clone that history and continue the work.
+
+Managed clones authenticate Git through the Bkper CLI: `origin` uses a repository-local credential helper, `bkper app git-credential`, that fetches a short-lived credential for each Git operation. Keep `bkper` installed on your `PATH` and stay signed in with `bkper auth login`; no credential is stored.
 
 Keep agent instructions such as `AGENTS.md` in the repository so every teammate and coding agent starts with the same project context and safety rules.
 
@@ -85,7 +87,7 @@ Bkper-managed source is optional. Existing workflows remain external when:
 - the app already has a GitHub, GitLab, or other provider remote; or
 - `bkper.yaml` is inside a monorepo rather than at the repository root.
 
-The current branch must have a configured upstream containing the commit being synced or deployed. If no upstream is configured, choose the intended provider remote and store the branch explicitly:
+The current branch must track a network remote (HTTPS or SSH) whose branch contains the commit being synced or deployed. If no upstream is configured, choose the intended provider remote and store the branch explicitly:
 
 ```bash
 git push --set-upstream <remote> <branch>
@@ -93,7 +95,7 @@ git push --set-upstream <remote> <branch>
 
 The CLI fetches and verifies the upstream without pushing or changing the working tree. Clone external apps from their provider. `bkper app clone` is for Bkper-managed source only.
 
-Moving an existing standalone app from an external provider is intentional: the CLI never removes or renames an existing remote. Before changing remotes, make sure every branch and tag you want to preserve is available locally and the current `main` branch is clean and committed. Removing all external remotes and running `bkper app sync` then activates managed source for an eligible app.
+Moving an existing standalone app from an external provider is intentional: the CLI never removes or renames an existing remote. Before changing remotes, make sure every branch you want to keep exists as a local branch, not only as `origin/<name>`, every tag is local, and the current `main` branch is clean and committed: removing a remote deletes its remote-tracking branches. For an app already registered in Bkper, the first managed sync uploads all local branches and tags; a new app uploads `main`. Removing all external remotes and running `bkper app sync` then activates managed source for an eligible app.
 
 The `repoUrl` field in `bkper.yaml` is app-listing metadata. It does not select managed or external source mode.
 

@@ -10,7 +10,7 @@ Event handlers are the code that reacts to events in your Bkper Books. When a tr
 2. Bkper sends an HTTP POST to your webhook URL when those events fire
 3. Your handler processes the event and returns a response
 
-On the [Bkper Platform](https://bkper.com/docs/platform/apps/overview.md), events are routed to `/events` on your app's single Worker — including local development via tunnels. For [self-hosted](https://bkper.com/docs/platform/apps/self-hosted.md) setups, you configure the webhook URL directly.
+On the [Bkper Platform](https://bkper.com/docs/platform/apps/overview.md), events are routed to `/events` on your app's single Worker — including local development via tunnels. Set `webhookUrl: https://{appId}.bkper.app/events` and `webhookUrlDev: https://{appId}-preview.bkper.app/events`: the platform treats only `/events` as event delivery. For [self-hosted](https://bkper.com/docs/platform/apps/self-hosted.md) setups, you configure the webhook URL directly.
 
 ## Agent identity
 
@@ -37,8 +37,10 @@ interface EventResult {
 ```
 
 - The `result` is recorded as the handler response in the book activity
-- If you return `{ result: false }`, the response is suppressed and not recorded
+- If you return `{ result: false }`, the response is suppressed and not recorded, and any earlier response from the app to that event, such as before a replay, is removed
 - Errors like `{ error: "This is an error" }` show up as error responses
+- A `warning` shows up as a warning response
+- Only one field is recorded: `error`, else `warning`, else `result`. A response body that is not JSON is recorded as an error
 
 The template answers failures as `error`, so a person sees them in the Book's activity:
 
@@ -47,27 +49,27 @@ The template answers failures as `error`, so a person sees them in the Book's ac
 
 ### HTML in responses
 
-If you return an **HTML snippet** (e.g., a link) in the result, it will be rendered in the response popup.
+If you return an **HTML snippet** (e.g., a link) in the result, it will be rendered in the response popup. Bkper renders it as is: escape any Book data, such as descriptions, that you put in it.
 
 ## Development mode
 
-Event handlers run in _Development Mode_ when executed by the **developer or owner** of the App.
+Events go to `webhookUrlDev` instead of `webhookUrl` when the person whose action produced the event, or who replays it, is the App's **owner or one of its developers**. For `BOOK_OVERNIGHT`, the user who installed the app decides. With the template, that is the preview deployment, or your tunnel while `bkper app dev` runs. Everyone else's events go to `webhookUrl`.
 
-In development mode, both successful results and errors are shown as responses:
+Responses, including errors, are recorded the same way in both modes:
 
-![Event handler error in development mode](https://bkper.com/docs/_astro/bkper-bot-error.4eq2AKEM.png)
+![Event handler error response](https://bkper.com/docs/_astro/bkper-bot-error.4eq2AKEM.png)
 
-You can click a response to **replay** failed executions — useful for debugging without recreating the triggering event.
+Book editors can click any response to **replay** or delete it — useful for debugging without recreating the triggering event.
 
-To find transactions with bot errors in a book, run the query:
+To find events with error responses in a book, open the Book's **Events** and choose the **Errors** filter, which also offers a batch replay, or run:
 
-```
-error:true
+```bash
+bkper event list -b <bookId> --error
 ```
 
 ## Preventing loops
 
-When your event handler creates or modifies transactions, those changes fire new events. To prevent infinite loops, check the `event.agent.id` field, as the template's `server/src/events/TransactionChecked.ts` does:
+When your event handler creates or modifies transactions, those changes fire new events. Bkper does not deliver an app the events its own changes produce, but replays can still deliver them, and two apps can trigger each other. To prevent loops, check the `event.agent.id` field, as the template's `server/src/events/TransactionChecked.ts` does:
 
 ```ts
 const OwnAgent = Schema.Struct({ id: Schema.Literal(APP_ID) });
@@ -95,7 +97,7 @@ new Transaction(book, { draft: true })
     .create();
 ```
 
-Use letters, digits, and `-` in remote ids: Bkper removes `:`.
+Use letters, digits, and `-` in remote ids: Bkper removes `:` and other punctuation.
 
 ## Authentication
 
@@ -111,7 +113,7 @@ Dispatch consumes the event delivery token, strips platform headers before your 
 Do not read `bkper-oauth-token`, `bkper-agent-id`, or `Authorization` headers in platform app code.
 
 > **Note**
-> During local development, events are routed through the Cloudflare tunnel started by `bkper app dev`. Local outbound uses your CLI credentials when the handler calls Bkper.
+> During local development, `bkper app dev` points the app's `webhookUrlDev` to its Cloudflare tunnel, so events from your own actions as owner or developer reach your machine, and clears it when it stops. Local outbound uses your CLI credentials when the handler calls Bkper. No tunnel starts in the Bkper Agent workspace: test events on a preview deployment there.
 For [self-hosted](https://bkper.com/docs/platform/apps/self-hosted.md) setups, the event auth headers are sent to both `webhookUrl` and `webhookUrlDev` and must be handled directly by your infrastructure.
 
 ## Event routing pattern
@@ -133,37 +135,21 @@ Each handler decodes the part of `data` it needs with its own Schema, skips even
 
 ## The Event object
 
-The event payload has the following structure:
+The event payload is `bkper.Event` from [`@bkper/bkper-api-types`](https://www.npmjs.com/package/@bkper/bkper-api-types), in the v5 shape that `apiVersion: v5` selects:
 
 ```ts
 {
+    /** The unique id that identifies the Event */
+    id?: string;
+
+    /** The type of the Event */
+    type?: "TRANSACTION_CHECKED" | "ACCOUNT_CREATED" | ...; // See Event types below
+
     /** The id of the Book associated to the Event */
     bookId?: string;
 
-    /** The Book object associated with the Event */
-    book?: {
-        agentId?: string;
-        collection?: Collection;
-        createdAt?: string;
-        datePattern?: string;
-        decimalSeparator?: "DOT" | "COMMA";
-        fractionDigits?: number;
-        id?: string;
-        lastUpdateMs?: string;
-        lockDate?: string;
-        name?: string;
-        ownerName?: string;
-        pageSize?: number;
-        period?: "MONTH" | "QUARTER" | "YEAR";
-        periodStartMonth?: "JANUARY" | "FEBRUARY" | "MARCH" | "APRIL"
-            | "MAY" | "JUNE" | "JULY" | "AUGUST" | "SEPTEMBER"
-            | "OCTOBER" | "NOVEMBER" | "DECEMBER";
-        permission?: "OWNER" | "EDITOR" | "POSTER" | "RECORDER"
-            | "VIEWER" | "NONE";
-        properties?: { [name: string]: string };
-        timeZone?: string;
-        timeZoneOffset?: number;
-    };
+    /** The Book associated with the Event: id, name, properties, timeZone, permission, and more */
+    book?: bkper.Book;
 
     /** The user in charge of the Event */
     user?: {
@@ -176,11 +162,15 @@ The event payload has the following structure:
     agent?: {
         id?: string;
         logo?: string;
+        logoDark?: string;
         name?: string;
     };
 
     /** The creation timestamp, in milliseconds */
     createdAt?: string;
+
+    /** The creation date time, in RFC 3339 format */
+    createdOn?: string;
 
     /** The event data */
     data?: {
@@ -190,14 +180,11 @@ The event payload has the following structure:
         previousAttributes?: { [name: string]: string };
     };
 
-    /** The unique id that identifies the Event */
-    id?: string;
-
     /** The resource associated to the Event */
     resource?: string;
 
-    /** The type of the Event */
-    type?: EventType;
+    /** The responses of apps to the Event */
+    botResponses?: bkper.BotResponse[];
 }
 ```
 
@@ -210,6 +197,7 @@ For update events, `data.previousAttributes` contains the fields that changed an
 Declare which events your app handles in `bkper.yaml`:
 
 ```yaml
+apiVersion: v5
 events:
     - TRANSACTION_CHECKED
     - TRANSACTION_POSTED
@@ -222,6 +210,7 @@ The complete API set of event types is listed below. `COMMENT_CREATED` and `COMM
 | --- | --- |
 | `FILE_CREATED` | A file was attached to the book. |
 | `FILE_UPDATED` | An attached file was updated. |
+| `FILE_DELETED` | An attached file was deleted. |
 | `TRANSACTION_CREATED` | A draft transaction was created. |
 | `TRANSACTION_UPDATED` | A transaction was updated. |
 | `TRANSACTION_DELETED` | A transaction was deleted. |

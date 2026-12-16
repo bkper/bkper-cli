@@ -1,5 +1,4 @@
-[bkper.yaml reference]: #bkperyaml-reference
-[App Template]: https://github.com/bkper/bkper-app-template
+[bkper.yaml reference]: #configuration
 
 # App Management
 
@@ -18,7 +17,7 @@ Apps without a Git repository cannot sync or deploy. The CLI returns the exact i
 
 Managed mode is sticky after activation; adding another remote later does not change it, and Artifacts remains `origin`. The App listing `repoUrl` metadata does not select source mode.
 
-Source and deployment remain separate. `git push` stores source only and **never deploys**. `bkper app sync` pushes managed source or verifies external source before syncing local metadata. `bkper app deploy` pushes and verifies managed source, or verifies that the external upstream contains the current commit, before uploading the existing local `dist/server` and optional `dist/client` output. Builds remain local and explicit; Bkper does not prove that the local bundle was built from the verified commit.
+Source and deployment remain separate. `git push` stores source only and **never deploys**. `bkper app sync` pushes managed source or verifies external source before syncing local metadata; first activation registers the App before uploading source. `bkper app deploy` pushes and verifies managed source, or verifies that the external upstream contains the current commit, before uploading the existing local `dist/server` and optional `dist/client` output. Builds remain local and explicit; Bkper does not prove that the local bundle was built from the verified commit.
 
 CLI-managed pushes are clean-tree and fast-forward-only. The CLI never commits, merges, rebases, force-pushes, resets, or discards files. Authorized developers may use ordinary Git commands, including an intentional force-push, but a push still never deploys.
 
@@ -48,7 +47,7 @@ Sync preserves the existing App identity, activates managed source, configures i
 
 When scaffolding, developing, or deploying an app, verify each step before proceeding. This prevents broken deployments and silent failures.
 
-For app implementation, refactoring, or code review, first read the [App Quality Guidelines](https://bkper.com/docs/build/apps/quality.md). After implementation, review the changed code against the guidelines and run the project's deterministic checks. A successful build does not replace this quality review.
+For app implementation, refactoring, or code review, first read the [App Quality Guidelines](https://bkper.com/docs/platform/apps/quality.md). After implementation, review the changed code against the guidelines and run the project's deterministic checks. A successful build does not replace this quality review.
 
 ### 1. Init
 
@@ -75,7 +74,7 @@ Verify:
 - `bkper.yaml` has `id`, `name`, `description`, and `developers`
 - `package.json` scripts include `dev`, `build`, and `check:agent-guidance`
 - dependencies are not installed by init
-- `.git` exists on branch `main` with no automatic staging or commit
+- `.git` exists on branch `main` with no automatic staging or commit (inside an existing repository, init keeps that repository and the App uses external source)
 
 ### 2. Develop
 
@@ -97,6 +96,7 @@ Verify:
 - `dist/server/` contains the server Worker bundle
 - `dist/client/` contains the Vite client build when `deployment.client` is configured
 - No build errors in terminal output
+- `env.d.ts` and `.dev.vars.example` are unchanged; if the build changed them, commit them before deploying
 
 ### 4. Sync & Deploy
 
@@ -114,7 +114,7 @@ For a managed App, sync and deploy safely push the current committed branch. Dep
 
 Verify:
 
-- `bkper app status` shows the deployed version
+- `bkper app status` shows the deployed URL and time
 - managed status shows the declared branch and exact verified SHA
 - URLs in `bkper.yaml` match the deployed domain (`https://{appId}.bkper.app`)
 - an ordinary `git push` did not deploy anything
@@ -139,7 +139,7 @@ bkper app sync
 bkper app deploy --preview
 ```
 
-Bkper uses `menuUrlDev` for developer menu access and `webhookUrlDev` for development-mode events. If `bkper app dev` runs later, it may replace `webhookUrlDev` with a local tunnel URL; set it back to the preview URL and run `bkper app sync` before testing preview again.
+Bkper uses `menuUrlDev` when the App's owner or a developer opens the menu, and `webhookUrlDev` for events they cause. `bkper app dev` points the registered `webhookUrlDev` to its tunnel while it runs and clears it when it stops, without changing `bkper.yaml`; run `bkper app sync` to restore the preview URL before testing preview again.
 
 ### 5. Validate
 
@@ -152,7 +152,7 @@ Verify:
 - Menu appears in the book's "More" menu (if configured)
 - App server `/api/*` routes are called with `Authorization: Bearer <token>`
 - Trigger a subscribed event in the book
-- Check the Bkper activity stream for the handler response
+- Check the Book's Events for the handler response
 - If the handler writes back to the book, confirm loop prevention is in place (check `event.agent.id`)
 
 ---
@@ -281,17 +281,20 @@ To use installed apps, including calling their API with `bkper app api`, see [Ap
 ## Secrets
 
 ```bash
-# Store a secret (prompts for value)
+# Store a production secret (prompts for value)
 bkper app secrets put EXTERNAL_SERVICE_TOKEN
 
-# List all secrets
+# Or read the value from stdin, such as in CI
+printf '%s' "$TOKEN" | bkper app secrets put EXTERNAL_SERVICE_TOKEN
+
+# List production secret names
 bkper app secrets list
 
-# Delete a secret
+# Delete a production secret
 bkper app secrets delete EXTERNAL_SERVICE_TOKEN
 ```
 
-Use `--preview` to manage preview secrets.
+Use `--preview` to manage preview secrets. Secrets live on the deployed app: deploy to an environment before setting its secrets, and set them again after undeploying it.
 
 ---
 
@@ -309,15 +312,15 @@ bkper app db execute < seed.sql
 # Read the production database; it only accepts reads here
 bkper app db execute "SELECT COUNT(*) AS n FROM notes" --production
 
-# Download a SQL dump (default file: <appId>-<env>-<timestamp>.sql)
-bkper app db export --output backup.sql
+# Download a SQL dump of preview (default file: <appId>-<env>-<timestamp>.sql, ignored by the template's .gitignore)
+bkper app db export
 
 # Restore to a point in time or to a bookmark
 bkper app db restore --to 2026-01-27T12:00:00Z
 bkper app db restore --bookmark <bookmark> --production
 ```
 
-The `db` commands use the preview database unless `--production` is given. `execute` prints the rows of the last statement as a table; use `--json` for JSON. The database does not serve queries while it exports. `restore` overwrites the database in place: it asks for confirmation (`--force` skips it, and is required when not interactive), then prints the `bkper app db restore --bookmark ...` command that undoes it. When a deploy migration fails, the deploy prints the same command for the restore point taken before its migrations. Only the app owner and its developers can use these commands.
+The `db` commands use the preview database unless `--production` is given. `execute` prints the rows of the last statement as a table; use `--json` for JSON. The database does not serve queries while it exports; write a custom `--output` outside the repository, since an untracked file blocks sync and deploy. `restore` overwrites the database in place: it asks for confirmation (`--force` skips it, and is required when not interactive), then prints the `bkper app db restore --bookmark ...` command that undoes it. A deploy that applies migrations prints the `Restore point` bookmark taken before them. If a migration fails, it is rolled back, nothing is deployed, and the previous code keeps running: fix the migration and deploy again. Only the app owner and its developers can use these commands.
 
 ---
 
@@ -343,7 +346,9 @@ Apps are configured via a `bkper.yaml` file in the project root. See the complet
 # APP IDENTITY
 # -----------------------------------------------------------------------------
 # The app id is permanent and cannot be changed after creation.
-# Use lowercase letters, numbers, and hyphens only.
+# 3-40 lowercase letters, numbers, and single hyphens; start with a letter;
+# not ending in a hyphen, -dev, or -preview; not a reserved name such as app or api.
+# App ids are global: choose one nobody else has taken.
 id: my-app
 
 # Display name shown in the Bkper UI
@@ -379,11 +384,19 @@ ownerWebsite: https://yoursite.com
 # Source code repository URL
 repoUrl: https://github.com/you/my-app
 
-# Whether the repository is private
+# Whether the repository is private. When true, only the owner, developers,
+# and users can fetch an unpublished app's details by id.
 repoPrivate: true
 
 # Mark as deprecated (hides from app listings, existing installs continue working)
 deprecated: false
+
+# Hide from default Automations listings (access and installs unchanged)
+hidden: false
+
+# Free-form labels for app discovery
+tags:
+    - Taxes
 
 # -----------------------------------------------------------------------------
 # ACCESS CONTROL
@@ -401,21 +414,22 @@ users: maria, alice@example.com, *@acme.com
 # -----------------------------------------------------------------------------
 # MENU INTEGRATION (optional)
 # -----------------------------------------------------------------------------
-# When configured, adds a menu item to Bkper's "More" menu.
-# Clicking opens a popup with the specified URL.
+# When configured, adds the app to the Book's app bar and "More" menu.
+# Clicking opens the app as set by menuOpenMode.
+# my-app below is your app id; bkper app init fills it in.
 
 # Production menu URL (supports variable substitution)
-menuUrl: https://${id}.bkper.app?bookId=${book.id}
+menuUrl: https://my-app.bkper.app?bookId=${book.id}
 
-# Development menu URL (used when developer runs the app)
-menuUrlDev: http://localhost:8787?bookId=${book.id}
+# Menu URL for the app owner and developers
+# (the preview, or http://localhost:5173 while bkper app dev runs)
+menuUrlDev: https://my-app-preview.bkper.app?bookId=${book.id}
 
 # Custom menu text (defaults to app name if not specified)
 menuText: Open My App
 
-# Popup dimensions in pixels
-menuPopupWidth: 500
-menuPopupHeight: 300
+# How the menu opens: SIDEBAR (default), EXPANDED, or NEW_TAB
+menuOpenMode: SIDEBAR
 
 # -----------------------------------------------------------------------------
 # Menu URL Variables
@@ -424,12 +438,15 @@ menuPopupHeight: 300
 #
 # ${book.id}                - Current book ID
 # ${book.properties.xxx}    - Book property value (replace xxx with property key)
-# ${account.id}             - Selected account ID (in account context)
+# ${account.id}             - ID of the first account in the query
 # ${account.properties.xxx} - Account property value
-# ${group.id}               - Selected group ID (in group context)
+# ${group.id}               - ID of the first group in the query
 # ${group.properties.xxx}   - Group property value
-# ${transactions.ids}       - Comma-separated selected transaction IDs
+# ${transactions.ids}       - Space-separated selected transaction IDs
 # ${transactions.query}     - Current search query
+# ${app.state}              - The app's state from the Book URL, URL-encoded (empty without one)
+#
+# A variable without a value stays in the URL unchanged, except ${app.state}.
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
@@ -439,12 +456,13 @@ menuPopupHeight: 300
 # On the Bkper Platform, /events is handled by the same Worker as /api/*.
 
 # Production webhook URL
-webhookUrl: https://${id}.bkper.app/events
+webhookUrl: https://my-app.bkper.app/events
 
-# Development webhook URL (auto-updated by bkper app dev)
-webhookUrlDev: https://<random>.trycloudflare.com/events
+# Webhook URL for events caused by the app owner and developers
+# (bkper app dev points it to its tunnel while running and clears it on exit)
+webhookUrlDev: https://my-app-preview.bkper.app/events
 
-# API version for event payloads
+# API version for event payloads (without it, events use a legacy format)
 apiVersion: v5
 
 # Events to subscribe to (remove events you don't need)
@@ -468,6 +486,7 @@ events:
     # File
     - FILE_CREATED
     - FILE_UPDATED
+    - FILE_DELETED
     # Query
     - QUERY_CREATED
     - QUERY_UPDATED
@@ -493,8 +512,8 @@ events:
 # -----------------------------------------------------------------------------
 # FILE PATTERNS (optional)
 # -----------------------------------------------------------------------------
-# For file processing apps. When a file matching these patterns is uploaded,
-# a FILE_CREATED event is triggered with the file content.
+# For file processing apps. Only FILE_CREATED events for uploaded files matching
+# these case-insensitive patterns reach the app (requires FILE_CREATED in events).
 filePatterns:
     - '*.ofx'
     - '*.csv'
@@ -533,7 +552,7 @@ deployment:
     # Single server Worker entry point. It serves /api/* and /events.
     server: server/src/index.ts
 
-    # Optional Vite/static client root. Built assets are deployed with the same Worker.
+    # Optional client root. When set, the built client in dist/client is deployed with the same Worker.
     client: client
 
     # Platform services available to your app (one per type, auto-provisioned)
@@ -547,7 +566,7 @@ deployment:
     secrets:
         - EXTERNAL_SERVICE_TOKEN
 
-    # Cloudflare Workers compatibility date
+    # Cloudflare Workers compatibility date (always set it: dev and deploy defaults differ)
     compatibility_date: '2026-01-28'
 ```
 
@@ -555,7 +574,7 @@ deployment:
 
 **Environment variables:**
 
--   `BKPER_API_KEY` -- Optional. If not set, uses the Bkper API proxy with a managed API key. Set it for direct API access with your own quotas. Follow [these steps](https://bkper.com/docs/#rest-api-enabling) to enable.
+-   `BKPER_API_KEY` -- Optional. If not set, uses the Bkper API proxy with a managed API key. Set it for direct API access with your own quotas. Follow [these steps](https://bkper.com/docs/platform/scripts/rest-api.md) (Custom API key) to enable.
 
 ---
 
@@ -572,6 +591,7 @@ deployment:
 -   `bkper` - Start the interactive Bkper Agent when run in an interactive terminal; print CLI help in non-interactive contexts
 -   `agent` - Start the interactive Bkper Agent
 -   `agent <pi-args...>` - Run Pi CLI with Bkper defaults (system prompt/resources)
+-   `agent -b, --book <bookId>` - Load this Book's agent context beside yours
 
 Inside the interactive agent:
 
@@ -587,7 +607,8 @@ Inside the interactive agent:
 -   `app git-credential <appId> [operation]` - Internal noninteractive Git credential helper for managed Artifacts source. Generated repository config pins the App ID and exact remote URL/path; Git appends `get`, `store`, or `erase`. Never persists tokens.
 -   `app list` - List apps you have access to: `id`, `name`, `description`, `menuText`, `events` and `propertiesSchema` of each (`app get` for the rest)
     -   `-b, --book <bookId>` - List the apps installed in this book instead
--   `app sync` - Verify that source is clean, committed, and stored before syncing [bkper.yaml][bkper.yaml reference]. For an eligible standalone repository with no remote, activate managed source for a new or existing App; existing migrations atomically upload all local branches and tags. For external source, verify that the configured upstream contains the current commit.
+-   `app get <appId>` - Get a registered app in full, including its readme in Markdown
+-   `app sync` - Verify that source is clean, committed, and stored before syncing [bkper.yaml][bkper.yaml reference] and `README.md` as the App's readme. Creates the App on its first sync and replaces its stored metadata on each sync. For an eligible standalone repository with no remote, activate managed source for a new or existing App; existing migrations atomically upload all local branches and tags. For external source, verify that the configured upstream contains the current commit.
 -   `app build` - Build the server Worker bundle for deployment
 -   `app deploy` - Require stored source, then explicitly deploy the existing local build. Managed Apps safely push and Platform-verifies the current commit. External Apps keep direct upload behavior after the CLI verifies that their upstream contains the current commit.
     -   `-p, --preview` - Deploy to preview environment
@@ -595,7 +616,7 @@ Inside the interactive agent:
 -   `app logs [appId]` - View recent app logs. When `appId` is omitted, the app id is read from local app config.
     -   `--since <time>` - ISO8601 or relative lower bound (e.g. `5m`, `1h`, `15d`)
     -   `--until <time>` - ISO8601 or relative upper bound
-    -   `--last <n>` - Show newest N requests after filters (default: 100)
+    -   `--last <n>` - Show newest N requests after filters (default: 100, max: 1000); logs are kept 15 days
     -   `-p, --preview` - Query preview logs instead of production
     -   `-w, --web` - Filter to normal web/API requests
     -   `-e, --events` - Filter to `/events` requests (for bot errors shown in a Book, start with `event list --error`)
@@ -625,9 +646,22 @@ See [App Usage](./app-usage.md) for options and usage.
 
 ### Secrets Management
 
--   `app secrets put <name>` - Store a secret
+-   `app secrets put <name>` - Store a production secret; prompts for the value, or reads it from stdin
     -   `-p, --preview` - Set in preview environment
--   `app secrets list` - List all secrets
+-   `app secrets list` - List production secret names
     -   `-p, --preview` - List from preview environment
 -   `app secrets delete <name>` - Delete a secret
     -   `-p, --preview` - Delete from preview environment
+
+### Database
+
+-   `app db execute [sql]` - Run SQL on the preview database, or pipe it via stdin; prints the rows of the last statement (`--json` for JSON)
+    -   `--production` - Use the production database (reads only)
+-   `app db export` - Download a SQL dump of the preview database
+    -   `--production` - Use the production database
+    -   `-o, --output <path>` - File to write (default: `<appId>-<env>-<timestamp>.sql`)
+-   `app db restore` - Restore the preview database in place, then print the command that undoes it; takes exactly one of `--to` or `--bookmark`
+    -   `--to <timestamp>` - ISO 8601 time to restore to, within the last 30 days
+    -   `--bookmark <bookmark>` - Bookmark to restore to
+    -   `--production` - Use the production database
+    -   `--force` - Skip the confirmation prompt
