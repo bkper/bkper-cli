@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [5.10.0] - 2026-12-15
+
 -   **App Development**
     -   Apps can store files in a private bucket: add `BUCKET` to a deployment's `services` in `bkper.yaml`. `bkper app deploy` sets it up, `bkper app dev` binds a local bucket saved under `.mf/r2`, and `env.d.ts` types it as `R2Bucket`
     -   `bkper app undeploy --delete-data` keeps a bucket that still has files, names any data it could not delete, and no longer says all data was deleted when some is left
