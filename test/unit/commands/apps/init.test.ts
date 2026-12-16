@@ -4,7 +4,11 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { expect } from '../../helpers/test-setup.js';
-import { downloadTemplate, extractTemplateArchive } from '../../../../src/commands/apps/init.js';
+import {
+    downloadTemplate,
+    extractTemplateArchive,
+    validateAppName,
+} from '../../../../src/commands/apps/init.js';
 
 const ARCHIVE_PREFIX = 'bkper-app-template-main/';
 
@@ -160,5 +164,29 @@ describe('apps init template extraction', function () {
 
         expect(filesBeforeEnd()).to.deep.equal([]);
         expect(fs.existsSync(path.join(downloadDir, 'package.json'))).to.equal(true);
+    });
+});
+
+describe('apps init app id validation', function () {
+    it('accepts ids Bkper registers', function () {
+        for (const id of ['my-app', 'abc', 'tax-bot-2', 'a'.repeat(40)]) {
+            expect(validateAppName(id).valid, id).to.equal(true);
+        }
+    });
+
+    it('rejects ids Bkper refuses when the app is first synced', function () {
+        for (const id of [
+            'ab',
+            'a'.repeat(41),
+            '1app',
+            'My-App',
+            'my_app',
+            'my--app',
+            'my-app-',
+            'my-app-dev',
+            'my-app-preview',
+        ]) {
+            expect(validateAppName(id).valid, id).to.equal(false);
+        }
     });
 });

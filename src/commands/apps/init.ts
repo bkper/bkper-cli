@@ -123,10 +123,12 @@ function assertTemplateAgentGuidance(projectDir: string): void {
 }
 
 /**
- * Validates that the app name is a valid app identifier.
- * Rules: lowercase, no spaces, starts with letter, only alphanumeric and hyphens
+ * Validates that the app name is an app id Bkper accepts when the app is first synced.
+ * Rules: 3-40 characters, starts with a lowercase letter, only lowercase letters, digits,
+ * and single hyphens, and does not end with a hyphen, -dev, or -preview.
+ * Bkper also reserves some names, such as app or api, and reports them on sync.
  */
-function validateAppName(name: string): { valid: boolean; error?: string } {
+export function validateAppName(name: string): { valid: boolean; error?: string } {
     if (!name || name.trim().length === 0) {
         return { valid: false, error: 'App name cannot be empty' };
     }
@@ -142,8 +144,20 @@ function validateAppName(name: string): { valid: boolean; error?: string } {
         };
     }
 
-    if (name.length > 214) {
-        return { valid: false, error: 'App name must be 214 characters or less' };
+    if (name.length < 3 || name.length > 40) {
+        return { valid: false, error: 'App name must be 3 to 40 characters long' };
+    }
+
+    if (name.includes('--') || name.endsWith('-')) {
+        return {
+            valid: false,
+            error: 'App name cannot have consecutive hyphens or end with a hyphen',
+        };
+    }
+
+    // These suffixes would collide with the app's own environment subdomains.
+    if (name.endsWith('-dev') || name.endsWith('-preview')) {
+        return { valid: false, error: 'App name cannot end with -dev or -preview' };
     }
 
     return { valid: true };
