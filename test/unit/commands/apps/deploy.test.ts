@@ -133,6 +133,26 @@ describe('CLI - apps undeploy Command', function () {
             expect(output).to.include('still has files');
         });
 
+        it('should name the bindings that could not be deleted and how to retry', function () {
+            renderUndeployResult(
+                { ...removed, dataDeleted: false, deletedBindings: ['KV'], failedBindings: ['DB'] },
+                'preview'
+            );
+            const output = consoleOutput.join('\n');
+
+            expect(output).not.to.include('All associated data has been permanently deleted.');
+            expect(output).to.include('Could not delete DB');
+            expect(output).to.include('bkper app undeploy --preview --delete-data');
+        });
+
+        it('should not claim data was deleted when the Platform could not delete it', function () {
+            renderUndeployResult({ ...removed, dataDeleted: false }, 'production');
+            const output = consoleOutput.join('\n');
+
+            expect(output).not.to.include('has been permanently deleted');
+            expect(output).to.include('bkper app undeploy --delete-data');
+        });
+
         it('should not mention deleted data when data was not deleted', function () {
             renderUndeployResult(removed, 'preview');
 

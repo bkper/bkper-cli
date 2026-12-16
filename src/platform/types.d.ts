@@ -4682,7 +4682,7 @@ export interface components {
             namespace: string;
             /** @example my-app-123 */
             scriptName: string;
-            /** @description Whether associated data was deleted */
+            /** @description With deleteData: whether every binding was deleted or kept with its data. False when any could not be deleted; undeploy with deleteData again */
             dataDeleted?: boolean;
             /** @description Names of deleted bindings */
             deletedBindings?: string[];
@@ -4693,6 +4693,13 @@ export interface components {
              *     ]
              */
             keptBindings?: string[];
+            /**
+             * @description Names of bindings that could not be deleted and still hold their data; undeploy with deleteData again
+             * @example [
+             *       "DB"
+             *     ]
+             */
+            failedBindings?: string[];
         };
         AppStatus: {
             appId: string;

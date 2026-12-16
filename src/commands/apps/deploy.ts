@@ -422,19 +422,30 @@ export async function undeployApp(options: DeployOptions = {}): Promise<void> {
 
 export function renderUndeployResult(result: UndeployResult, env: Environment): void {
     console.log(`\nRemoved app from ${env}`);
-    if (!result.dataDeleted) {
+    if (result.dataDeleted === undefined) {
         return;
     }
     const kept = result.keptBindings ?? [];
-    if (kept.length === 0) {
+    const failed = result.failedBindings ?? [];
+    const retry = `bkper app undeploy${env === 'preview' ? ' --preview' : ''} --delete-data`;
+    if (result.dataDeleted && kept.length === 0) {
         console.log('All associated data has been permanently deleted.');
         return;
     }
-    console.log(`Associated data has been permanently deleted, except ${kept.join(', ')}.`);
+    if (kept.length === 0 && failed.length === 0) {
+        console.log(`Could not delete the app's data. Run \`${retry}\` to try again.`);
+        return;
+    }
+    console.log(
+        `Associated data has been permanently deleted, except ${[...kept, ...failed].join(', ')}.`
+    );
     for (const binding of kept) {
         console.log(
             `  Kept ${binding} because it still has files. A later deploy binds it again.`
         );
+    }
+    for (const binding of failed) {
+        console.log(`  Could not delete ${binding}. Run \`${retry}\` to try again.`);
     }
 }
 
