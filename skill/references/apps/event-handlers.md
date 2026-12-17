@@ -20,7 +20,7 @@ Event handlers **run on behalf of the user who installed the app**. Their transa
 
 ## Responses
 
-Handler responses are recorded in the activity that triggered the event. You can view and replay them by clicking the response at the bottom of the activity:
+Handler responses are recorded on the event that triggered them, in the Book's activity. Responses to book-level events, such as `BOOK_AUDITED`, are recorded on that event too. The event shows the app's logo: click it to open a dialog with the message in a monospace box, with wrap and copy buttons:
 
 ![Event handler responses in the activity stream](https://bkper.com/docs/_astro/bkper-bot-responses.UQXhqdai.png)
 
@@ -38,9 +38,40 @@ interface EventResult {
 
 - The `result` is recorded as the handler response in the book activity
 - If you return `{ result: false }`, the response is suppressed and not recorded, and any earlier response from the app to that event, such as before a replay, is removed
-- Errors like `{ error: "This is an error" }` show up as error responses
-- A `warning` shows up as a warning response
+- Errors like `{ error: "This is an error" }` are recorded as error responses
 - Only one field is recorded: `error`, else `warning`, else `result`. A response body that is not JSON is recorded as an error
+- Bkper accepts any JSON value in `result`, `warning` and `error`, not only the types above
+
+Only `error` responses are marked:
+
+- The dialog has a red background.
+- The app's logo on the event is tinted red.
+- The event appears in the activity's **Errors** filter.
+
+A `warning` looks the same as a `result`.
+
+### How responses are shown
+
+Bkper stores the recorded value as pretty-printed JSON, and the dialog shows that JSON:
+
+- A string is shown inside JSON double quotes.
+- A string array is shown as a JSON array, one quoted element per line.
+- A `\n` inside a string is shown literally, not as a line break. To show several lines, return a string array.
+
+For example, this handler response:
+
+```ts
+return { result: ['Tax: 10.00', 'Account: Sales Tax'] };
+```
+
+is shown as:
+
+```json
+[
+  "Tax: 10.00",
+  "Account: Sales Tax"
+]
+```
 
 The template answers failures as `error`, so a person sees them in the Book's activity:
 
@@ -49,7 +80,13 @@ The template answers failures as `error`, so a person sees them in the Book's ac
 
 ### HTML in responses
 
-If you return an **HTML snippet** (e.g., a link) in the result, it will be rendered in the response popup. Bkper renders it as is: escape any Book data, such as descriptions, that you put in it.
+If a response contains an HTML tag, such as a link, the dialog renders it as HTML without sanitizing it. Escape any Book data, such as descriptions, that you put in it.
+
+Use single quotes in HTML attributes. Double quotes are stored escaped as `\"` inside the JSON string, which breaks the attribute:
+
+```ts
+return { result: "<a href='https://example.com/report'>Open report</a>" };
+```
 
 ## Development mode
 
@@ -59,7 +96,7 @@ Responses, including errors, are recorded the same way in both modes:
 
 ![Event handler error response](https://bkper.com/docs/_astro/bkper-bot-error.4eq2AKEM.png)
 
-Book editors can click any response to **replay** or delete it — useful for debugging without recreating the triggering event.
+Book editors can click any response to **replay** or delete it — useful for debugging without recreating the triggering event. A replay calls the app again and replaces the stored response. If the app is unavailable, the error replaces the original response.
 
 To find events with error responses in a book, open the Book's **Events** and choose the **Errors** filter, which also offers a batch replay, or run:
 
@@ -251,3 +288,4 @@ The complete API set of event types is listed below. `COMMENT_CREATED` and `COMM
 - **Idempotency:** the event `id` is stable for the book and day, so use it to skip repeated deliveries.
 - **User:** the event `user` is the book owner. Your handler still runs on behalf of the user who installed the app.
 - **Development webhook:** `webhookUrlDev` is used when the user who installed the app is its owner or one of its developers.
+- **Responses:** `BOOK_OVERNIGHT` events are not shown in the web app activity. Read their responses through the API or with `bkper event list`.
