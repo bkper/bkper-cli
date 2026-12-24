@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [5.10.2] - 2026-12-24
+
+-   **Agent Experience**
+    -   Updated Pi to 1.11.0, which adds Claude Opus 5.6 and Claude Sonnet 5.6
+
 ## [5.10.1] - 2026-12-16
 
 -   **App Development**
